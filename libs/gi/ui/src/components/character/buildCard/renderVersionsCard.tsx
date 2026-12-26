@@ -1,6 +1,6 @@
 import { paintPage, sheetKit } from './kqmSheetKit'
 import { type KqmSheetThemeId, kqmSheetTheme } from './kqmSheetThemes'
-import { GAME_ELEMENT } from './renderKqmCard'
+import { type CardOpener, GAME_ELEMENT } from './renderKqmCard'
 import {
   betaMark,
   FONT,
@@ -42,6 +42,8 @@ export type VersionsCardTeam = {
   seconds?: string
   /** the written rotation, its members' turns apart */
   rotation: string[]
+  /** absent: it starts with the rotation itself */
+  opener?: CardOpener
 }
 
 export type VersionsCardData = {

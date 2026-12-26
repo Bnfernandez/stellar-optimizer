@@ -55,13 +55,16 @@ import {
   useTheme,
 } from '@mui/material'
 import { visuallyHidden } from '@mui/utils'
+import type { TFunction } from 'i18next'
 import type { MouseEvent, ReactNode } from 'react'
 import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatRateFull, mainStatCaption } from './format'
-import { betaOf, rotationTurns, shareStamp } from './KqmShareMenu'
+import { betaOf, shareStamp } from './KqmShareMenu'
 import { memberLevel, NewDot } from './memberBadges'
 import type { ResultDetailsData } from './ResultDetails'
+import { useMemberNames } from './rotationReplay'
+import { type ShownRotation, shownRotation } from './shownRotation'
 import { focusSx, numSx, pieceCaptionSx } from './ui'
 
 /** The sheet's grid lines, and a cell's surface tinted toward a color */
@@ -81,37 +84,20 @@ type Row = {
   er?: string
 }
 
-/**
- * A tab's written rotation as its turns (a member written by its key, "TravelerCryo": by its
- * name), and the names used; none when the tab plays the attacks entered
- */
-export function useRotationTurns(
+/** A tab's written rotation as `shownRotation` has it, and its members' names */
+export function useShownRotation(
   teamId: string,
   members: readonly TeamOptMember[],
-  document: 'inventory' | 'kqm'
+  tab: 'inventory' | 'kqm'
 ) {
-  const { t } = useTranslation('charNames_gen')
-  const { gender } = useDBMeta()
-  const rotation = useTeam(teamId)?.rotationDocuments?.[document]
-  const names = members.map(
-    ({ characterKey }) =>
-      [
-        characterKey,
-        t(
-          `charNames_gen:${charKeyToLocGenderedCharKey(characterKey, gender)}`
-        ) as string,
-      ] as const
+  const { t } = useTranslation('page_team')
+  const document = useTeam(teamId)?.rotationDocuments?.[tab]
+  const names = useMemberNames(members)
+  const rotation = useMemo(
+    () => shownRotation(document, names, t as unknown as TFunction),
+    [document, names, t]
   )
-  const turns = rotationTurns(
-    rotation?.UseAttacks === '1' ? undefined : rotation?.Text
-  ).map((turn) =>
-    names.reduce(
-      (text, [key, name]) =>
-        text.replace(new RegExp(`\\b${key}\\b`, 'g'), name),
-      turn
-    )
-  )
-  return { names, turns }
+  return { names, rotation }
 }
 
 /** What the sheet shows (its picture too): the members' rows, the written rotation, the totals */
@@ -133,7 +119,7 @@ function useSheetData({
   const theme = useTheme()
   const database = useDatabase()
   const team = useTeam(teamId)
-  const { names, turns } = useRotationTurns(teamId, members, 'inventory')
+  const { names, rotation } = useShownRotation(teamId, members, 'inventory')
   const { total } = result.after
   const fieldTimes = runTeamOpt.energyCalculator?.members
   const rows: Row[] = members.map((member) => {
@@ -197,7 +183,7 @@ function useSheetData({
   })
   const hasField = rows.some((r) => r.field)
   const optimized = result.optimized.length > 0
-  return { team, names, turns, rows, total, hasField, optimized }
+  return { team, names, rotation, rows, total, hasField, optimized }
 }
 
 /**
@@ -242,7 +228,7 @@ export function ResultSheet({
 }) {
   const { t } = useTranslation('page_team')
   const database = useDatabase()
-  const { turns, rows, total, hasField, optimized } = useSheetData({
+  const { rotation, rows, total, hasField, optimized } = useSheetData({
     teamId,
     members,
     result,
@@ -291,7 +277,7 @@ export function ResultSheet({
       total={total}
       rotationTime={rotationTime}
       hasField={hasField}
-      turns={turns}
+      rotation={rotation}
       reveal={reveal}
       notes={
         <>
@@ -377,7 +363,7 @@ export function SheetBody({
   total,
   rotationTime,
   hasField,
-  turns,
+  rotation: { turns, opener },
   notes,
   reveal,
 }: {
@@ -387,7 +373,7 @@ export function SheetBody({
   total: number
   rotationTime?: number
   hasField: boolean
-  turns: string[]
+  rotation: ShownRotation
   notes?: ReactNode
   reveal?: boolean
 }) {
@@ -663,75 +649,13 @@ export function SheetBody({
       {/* the rotation as written, and what the result is */}
       {(!!turns.length || notes || onPicture) && (
         <Box sx={{ display: 'grid', gap: 1.25, minWidth: 0 }}>
+          {opener && <SheetTurns label={opener.label} turns={opener.turns} />}
           {!!turns.length && (
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                columnGap: 0.75,
-                rowGap: 0.75,
-                minWidth: 0,
-              }}
-            >
-              <Typography
-                component="span"
-                sx={{
-                  ...headSx,
-                  p: 0,
-                  bgcolor: 'transparent',
-                  border: 0,
-                  mr: 0.75,
-                }}
-              >
-                {t('teamOpt.kqm.share.rotation', 'Rotation')}
-                {!!rotationTime && (
-                  <Box
-                    component="span"
-                    sx={{
-                      ml: 0.75,
-                      textTransform: 'none',
-                      letterSpacing: 0,
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      color: 'text.primary',
-                      ...numSx,
-                    }}
-                  >
-                    {rotationTime}s
-                  </Box>
-                )}
-              </Typography>
-              {turns.map((turn, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the rotation's turns in order (a member can come twice)
-                <Fragment key={i}>
-                  {i > 0 && (
-                    <Box
-                      component="span"
-                      aria-hidden
-                      sx={{ color: 'text.disabled', fontSize: 13 }}
-                    >
-                      ›
-                    </Box>
-                  )}
-                  <Box
-                    component="span"
-                    sx={{
-                      px: 1.125,
-                      py: 0.375,
-                      borderRadius: 999,
-                      fontSize: { xs: 12.5, sm: 13.5 },
-                      fontWeight: 600,
-                      bgcolor: alpha(giTokens.parchment, 0.05),
-                      boxShadow: `inset 0 0 0 1px ${RULE}`,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {turn}
-                  </Box>
-                </Fragment>
-              ))}
-            </Box>
+            <SheetTurns
+              label={t('teamOpt.kqm.share.rotation', 'Rotation')}
+              length={rotationTime ? `${rotationTime}s` : undefined}
+              turns={turns}
+            />
           )}
           {/* what the result is, and the sheet as a picture to share */}
           <Box
@@ -780,6 +704,83 @@ export function SheetBody({
           </Box>
         </Box>
       )}
+    </Box>
+  )
+}
+
+/** The written rotation, or its first one: its label (and length), then its members' turns */
+function SheetTurns({
+  label,
+  length,
+  turns,
+}: {
+  label: string
+  length?: string
+  turns: readonly string[]
+}) {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 0.75,
+        rowGap: 0.75,
+        minWidth: 0,
+      }}
+    >
+      <Typography
+        component="span"
+        sx={{ ...headSx, p: 0, bgcolor: 'transparent', border: 0, mr: 0.75 }}
+      >
+        {label}
+        {length && (
+          <Box
+            component="span"
+            sx={{
+              ml: 0.75,
+              textTransform: 'none',
+              letterSpacing: 0,
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: 'text.primary',
+              ...numSx,
+            }}
+          >
+            {length}
+          </Box>
+        )}
+      </Typography>
+      {turns.map((turn, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the turns in order (a member can come twice)
+        <Fragment key={i}>
+          {i > 0 && (
+            <Box
+              component="span"
+              aria-hidden
+              sx={{ color: 'text.disabled', fontSize: 13 }}
+            >
+              ›
+            </Box>
+          )}
+          <Box
+            component="span"
+            sx={{
+              px: 1.125,
+              py: 0.375,
+              borderRadius: '14px',
+              fontSize: { xs: 12.5, sm: 13.5 },
+              fontWeight: 600,
+              bgcolor: alpha(giTokens.parchment, 0.05),
+              boxShadow: `inset 0 0 0 1px ${RULE}`,
+              minWidth: 0,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {turn}
+          </Box>
+        </Fragment>
+      ))}
     </Box>
   )
 }
@@ -1108,7 +1109,7 @@ export function SheetPictureDialog({
     'sheet_gen',
   ])
   const { gender } = useDBMeta()
-  const { team, names, turns, rows, total, optimized } = useSheetData({
+  const { team, names, rotation, rows, total, optimized } = useSheetData({
     teamId,
     members,
     result,
@@ -1117,7 +1118,7 @@ export function SheetPictureDialog({
     rotationTime,
   })
   const teamName = team?.name ?? ''
-  const name = new Map(names)
+  const name = new Map(names.map((n) => [n.characterKey, n.name]))
   const data: KqmCardData = {
     name: teamName,
     members: rows.map((row) => ({
@@ -1150,7 +1151,8 @@ export function SheetPictureDialog({
         })
       : undefined,
     length: rotationTime ? `${rotationTime}s` : undefined,
-    rotation: turns,
+    rotation: rotation.turns,
+    opener: rotation.opener,
     ...(enemy ? { enemy: enemyDetails(t as never, enemy) } : {}),
     notes: optimized
       ? t(

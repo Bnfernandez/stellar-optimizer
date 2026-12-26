@@ -69,6 +69,7 @@ import type { ConsPoint, InvestmentPlan, MemberPoints } from './consInvestment'
 import { formatRateFull } from './format'
 import { kqmStandardText } from './KqmStandard'
 import { MemberAvatar } from './MemberAvatar'
+import { shownRotation } from './shownRotation'
 
 type Picture = 'team' | 'weapons' | 'sets' | 'constellations'
 
@@ -468,14 +469,6 @@ function useShareText(props: ShareProps) {
   }, [t, gender, team?.name, setup, members, result])
 }
 
-/** The written rotation, its members' turns apart */
-export function rotationTurns(text: string | undefined) {
-  return (text ?? '')
-    .split(/\s*(?:->|→|\n)+\s*/)
-    .map((turn) => turn.replace(/^>\s*/, '').trim())
-    .filter(Boolean)
-}
-
 /**
  * The hidden record of how a picture was made (`CardImageDialog`'s watermark; read back with
  * tools/site/read-share-png.mjs): the app's version and build, when, the team's KQM settings,
@@ -548,8 +541,7 @@ export function TeamPicture({
   const { result, rotationTime, teamId } = props
   const { setup } = props
   const team = useTeam(teamId)
-  const rotation = team?.rotationDocuments?.kqm
-  const rotationText = rotation?.UseAttacks === '1' ? undefined : rotation?.Text
+  const written = team?.rotationDocuments?.kqm
   // (the enemy the run was for: the KQM tab's own as it was set up, else the team's)
   const enemy = setup.kqm?.enemy ?? team
   const data = useMemo((): KqmCardData => {
@@ -558,6 +550,11 @@ export function TeamPicture({
     // calculator's, from the rotation or as typed)
     const calc = setup.kqm?.energyCalculator
     const played = result.played?.fieldTime
+    const rotation = shownRotation(
+      written,
+      s.keys.map((ck) => ({ characterKey: ck, name: s.charName(ck) })),
+      s.t
+    )
     return {
       name: s.teamName,
       members: s.keys.map((ck) => {
@@ -598,7 +595,8 @@ export function TeamPicture({
           })
         : undefined,
       length: rotationTime ? `${rotationTime}s` : undefined,
-      rotation: rotationTurns(rotationText),
+      rotation: rotation.turns,
+      opener: rotation.opener,
       ...(enemy ? { enemy: enemyDetails(s.t, enemy) } : {}),
       notes: s.standard,
       beta: s.beta.length ? BETA_LABEL : undefined,
@@ -625,7 +623,7 @@ export function TeamPicture({
         ),
       },
     }
-  }, [s, result, rotationTime, rotationText, setup, enemy])
+  }, [s, result, rotationTime, written, setup, enemy])
   const [theme, setTheme] = useSheetTheme()
   const render = useMemo(() => () => renderKqmCard(data, theme), [data, theme])
   const watermark = () => shareRecord(database, props, s, 'team', s.beta)

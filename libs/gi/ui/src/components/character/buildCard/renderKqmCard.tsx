@@ -53,6 +53,14 @@ export type KqmCardMember = {
   er: string
 }
 
+/** What a team plays once before its written rotation goes round */
+export type CardOpener = {
+  /** "First rotation"; "Setup" when it is only what comes before the rotation */
+  label: string
+  /** its members' turns apart */
+  turns: string[]
+}
+
 /** Everything the KQM sheet shows, as plain text and image URLs */
 export type KqmCardData = {
   name: string
@@ -66,6 +74,8 @@ export type KqmCardData = {
   length?: string
   /** the written rotation, its members' turns apart */
   rotation?: string[]
+  /** absent: it starts with the rotation itself */
+  opener?: CardOpener
   /** the enemy, in one line (`enemyDetails`) */
   enemy?: string
   notes: string

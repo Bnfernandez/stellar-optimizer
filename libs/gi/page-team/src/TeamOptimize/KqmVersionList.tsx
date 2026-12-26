@@ -102,7 +102,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { formatRateFull } from './format'
-import { betaOf, rotationTurns, shareStamp } from './KqmShareMenu'
+import { betaOf, shareStamp } from './KqmShareMenu'
 import { kqmRunNotes } from './kqmRunNotes'
 import {
   queueVersionRuns,
@@ -134,6 +134,7 @@ import {
   writtenRotationOf,
 } from './rotationStore'
 import { templateText } from './rotationText'
+import { shownRotation } from './shownRotation'
 import { sortedJson } from './useTeamOpt'
 import { VersionCombosDialog } from './VersionCombosDialog'
 
@@ -2891,6 +2892,11 @@ function VersionsShare({
       // (its own settings: constellations, the ER calculator's field time, its ER targets)
       const teamKqm = database.teams.get(row.id)?.teamOpt?.kqm
       const calc = teamKqm?.energyCalculator
+      const rotation = shownRotation(
+        database.teams.get(row.id)?.rotationDocuments?.kqm,
+        row.members.map((ck) => ({ characterKey: ck, name: charName(ck) })),
+        t as unknown as TFunction
+      )
       // (a run kept in brief before its ER needed was: its full result's, else the team's target)
       const saved = summary.er
         ? undefined
@@ -2947,9 +2953,8 @@ function VersionsShare({
         }),
         dps: formatRateFull(summary.total, time),
         seconds: time !== undefined ? `${time.toFixed(1)} s` : undefined,
-        rotation: rotationTurns(
-          writtenRotationOf(database, kqmRotationId(row.id)).text
-        ),
+        rotation: rotation.turns,
+        opener: rotation.opener,
       }
     })
     const entries = best.map((row, i) => ({ row, team: teams[i] }))
