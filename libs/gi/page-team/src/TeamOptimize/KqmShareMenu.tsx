@@ -1,10 +1,6 @@
+import { GeneralAutocomplete } from '@genshin-optimizer/common/ui'
 import type { KqmResult } from '@genshin-optimizer/engine/optimizers/kqm'
-import {
-  kqmDefaultExcludedWeapons,
-  kqmRefinement,
-  kqmSetsId,
-  kqmTalentLevel,
-} from '@genshin-optimizer/engine/optimizers/kqm'
+import { kqmTalentLevel } from '@genshin-optimizer/engine/optimizers/kqm'
 import type { TeamOptMember } from '@genshin-optimizer/engine/team'
 import {
   artifactDefIcon,
@@ -32,15 +28,11 @@ import {
   compareChartHeight,
   currentRelease,
   enemyDetails,
-  KQM_CARD_HEIGHT,
-  KQM_CARD_WIDTH,
   kqmCardFace,
   renderCompareChart,
   renderInvestmentChart,
-  renderKqmCard,
-  SheetThemePicker,
   safeName,
-  useSheetTheme,
+  TeamPictureDialog,
 } from '@genshin-optimizer/gi/ui'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import IosShareRoundedIcon from '@mui/icons-material/IosShareRounded'
@@ -65,6 +57,8 @@ import {
   type ComboRotation,
   type ConsRotationTexts,
 } from './ConsRotations'
+import { cardRotations } from './cardTurns'
+import { type ComparedKind, optionId, usualBase } from './compareBase'
 import type { ConsPoint, InvestmentPlan, MemberPoints } from './consInvestment'
 import { formatRateFull } from './format'
 import { kqmStandardText } from './KqmStandard'
@@ -160,6 +154,8 @@ export function KqmShareMenu({
         picture === 'constellations' ? result.builds[k] : result.rankings[k]
       )
   const [member, setMember] = useState<CharacterKey>(ck)
+  // the 100% picked for a member's weapons or sets, while the page is open
+  const [bases, setBases] = useState<Partial<Record<string, string>>>({})
   const choose = (picture: Picture) => {
     setAnchor(null)
     if (picture === 'constellations') return onShareConstellations?.()
@@ -347,6 +343,10 @@ export function KqmShareMenu({
           characterKey={member}
           kind={open}
           tabs={tabs}
+          base={bases[`${open} ${member}`]}
+          onBase={(id) =>
+            setBases((all) => ({ ...all, [`${open} ${member}`]: id }))
+          }
           onClose={() => setOpen(undefined)}
         />
       )}
@@ -550,11 +550,10 @@ export function TeamPicture({
     // calculator's, from the rotation or as typed)
     const calc = setup.kqm?.energyCalculator
     const played = result.played?.fieldTime
-    const rotation = shownRotation(
-      written,
-      s.keys.map((ck) => ({ characterKey: ck, name: s.charName(ck) })),
-      s.t
-    )
+    const names = s.keys.map((ck) => ({
+      characterKey: ck,
+      name: s.charName(ck),
+    }))
     return {
       name: s.teamName,
       members: s.keys.map((ck) => {
@@ -594,51 +593,43 @@ export function TeamPicture({
             seconds: rotationTime,
           })
         : undefined,
-      length: rotationTime ? `${rotationTime}s` : undefined,
-      rotation: rotation.turns,
-      opener: rotation.opener,
+      rotations: cardRotations(
+        shownRotation(written, names, s.t),
+        names,
+        s.t('page_team:teamOpt.kqm.share.rotation', 'Rotation')
+      ),
       ...(enemy ? { enemy: enemyDetails(s.t, enemy) } : {}),
       notes: s.standard,
       beta: s.beta.length ? BETA_LABEL : undefined,
       labels: {
         team: s.t('page_team:teamOpt.kqm.share.colTeam', 'Team'),
         damage: s.t('page_team:teamOpt.kqm.share.colDamage', 'Damage'),
-        dist: s.t('page_team:teamOpt.kqm.share.colShare', 'Share'),
+        share: s.t('page_team:teamOpt.kqm.share.colShare', 'Share'),
         field: s.t('page_team:teamOpt.kqm.share.colField', 'Field'),
         er: 'ER',
         total: s.t('page_team:teamOpt.kqm.share.total', 'Total'),
         dpr: 'DPR',
         dps: 'DPS',
-        rotation: s.t('page_team:teamOpt.kqm.share.rotation', 'Rotation'),
         enemy: s.t('page_team:teamOpt.kqm.share.enemy', 'Enemy'),
         notes: s.t('page_team:teamOpt.kqm.share.notes', 'Notes'),
         siteName: shareStamp(),
         member: s.t('page_team:teamOpt.kqm.share.colMember', 'Member'),
         weapon: s.t('page_team:teamOpt.kqm.share.colWeapon', 'Weapon'),
         sets: s.t('page_team:teamOpt.kqm.share.colSets', 'Artifacts'),
-        teamDps: s.t('page_team:teamOpt.kqm.share.teamDps', 'Team DPS'),
-        perRotation: s.t(
-          'page_team:teamOpt.kqm.share.perRotation',
-          'Per rotation'
-        ),
       },
     }
   }, [s, result, rotationTime, written, setup, enemy])
-  const [theme, setTheme] = useSheetTheme()
-  const render = useMemo(() => () => renderKqmCard(data, theme), [data, theme])
   const watermark = () => shareRecord(database, props, s, 'team', s.beta)
   return (
-    <CardImageDialog
+    <TeamPictureDialog
       title={s.t('page_team:teamOpt.kqm.share.team', 'Team card')}
       alt={s.t('page_team:teamOpt.kqm.share.teamAlt', {
         defaultValue: 'The KQM builds of {{team}}',
         team: s.teamName,
       })}
       fileName={`${safeName(s.teamName)}-kqm`}
-      aspectRatio={`${KQM_CARD_WIDTH} / ${KQM_CARD_HEIGHT}`}
-      render={render}
+      data={data}
       watermark={watermark}
-      header={<SheetThemePicker value={theme} onChange={setTheme} />}
       onClose={onClose}
     />
   )
@@ -704,75 +695,131 @@ function useCompareChart(
   return { data, beta, s }
 }
 
+/** An option of a comparison, told apart by its id */
+type ComparedOption = CompareRow & { id: string }
+
+/** Which option of a comparison is its 100%: any of them, or the usual one (cleared) */
+function BasePick({
+  options,
+  value,
+  usual,
+  unmetLabel,
+  onChange,
+}: {
+  options: ComparedOption[]
+  value: string
+  usual: string | undefined
+  unmetLabel: string
+  onChange: (id: string | undefined) => void
+}) {
+  const { t } = useTranslation('page_team')
+  const byId = new Map(options.map((o) => [o.id, o]))
+  const base = byId.get(value)?.value || 1
+  return (
+    <GeneralAutocomplete
+      size="small"
+      label={t('teamOpt.kqm.share.base', '100% is')}
+      options={options.map(({ id, label, tag }) => ({
+        key: id,
+        label: tag ? `${label} ${tag}` : label,
+      }))}
+      valueKey={value}
+      onChange={(id) => onChange(id ?? undefined)}
+      disableClearable={value === usual}
+      clearText={t('teamOpt.kqm.share.baseReset', 'Back to the usual one')}
+      toImg={(id) => (
+        <Box component="span" sx={{ display: 'flex', flexShrink: 0 }}>
+          {byId.get(id)?.icons.map(({ src }) => (
+            <Box
+              key={src}
+              component="img"
+              src={src}
+              alt=""
+              sx={{
+                width: 26,
+                height: 26,
+                objectFit: 'contain',
+                '& + &': { ml: -1 },
+              }}
+            />
+          ))}
+        </Box>
+      )}
+      toExItemLabel={(id) => {
+        const { value: own = 0, unmet } = byId.get(id) ?? {}
+        const share = `${((own / base) * 100).toFixed(1)}%`
+        return unmet ? `${unmetLabel} · ${share}` : share
+      }}
+      slotProps={{
+        popper: {
+          placement: 'bottom-end',
+          sx: { minWidth: 'min(400px, calc(100vw - 32px))' },
+        },
+      }}
+    />
+  )
+}
+
 function ComparePicture({
   kind,
   tabs,
+  base: picked,
+  onBase,
   onClose,
   ...props
 }: ShareProps & {
-  kind: 'weapons' | 'sets'
+  kind: ComparedKind
   tabs: ReactNode
+  /** the 100% picked (`optionId`); absent, or not ranked now: the usual one */
+  base?: string
+  onBase: (id: string | undefined) => void
   onClose: () => void
 }) {
   const s = useShareText(props)
   const database = useDatabase()
   const { result, characterKey: ck } = props
   const own = result.builds[ck]
-  const rows = useMemo((): CompareRow[] | undefined => {
+  const options = useMemo((): ComparedOption[] | undefined => {
     const ranking = result.rankings[ck]
     if (!ranking || !own) return undefined
-    if (kind === 'weapons') {
-      // the 100%: the best of KQM's default weapon list (forged, event, Battle Pass, fishing, quest
-      // and standard-wish 4★ weapons) at its default refinement (Battle Pass R1, never an R5
-      // ticked too), one meeting the Energy Recharge target if any does; none in the ranking: the
-      // run's pick
-      const off = new Set<string>(kqmDefaultExcludedWeapons())
-      const listed = ranking.weapons.filter(
-        (o) =>
-          !off.has(o.weapon.key) &&
-          o.weapon.refinement === kqmRefinement(o.weapon.key)
-      )
-      const pool = listed.some((o) => !o.unmet)
-        ? listed.filter((o) => !o.unmet)
-        : listed
-      const base = pool.reduce<(typeof pool)[number] | undefined>(
-        (best, o) => (!best || o.total > best.total ? o : best),
-        undefined
-      )
-      const isOwn = (o: (typeof ranking.weapons)[number]) =>
-        o.weapon.key === own.weapon.key &&
-        o.weapon.refinement === own.weapon.refinement
-      return ranking.weapons.map((o) => ({
-        label: s.weaponName(o.weapon.key),
-        tag: `R${o.weapon.refinement}`,
-        icons: [
-          {
-            src: weaponAsset(o.weapon.key, true),
-            rarity: getWeaponStat(o.weapon.key).rarity,
-          },
-        ],
-        value: o.total,
-        base: base ? o === base : isOwn(o),
-        unmet: o.unmet,
-      }))
-    }
-    return ranking.sets.map((o) => {
+    return ranking[kind].map((o) => {
+      const shown = { id: optionId(kind, o), value: o.total, unmet: o.unmet }
+      if (kind === 'weapons')
+        return {
+          ...shown,
+          label: s.weaponName(o.weapon.key),
+          tag: `R${o.weapon.refinement}`,
+          icons: [
+            {
+              src: weaponAsset(o.weapon.key, true),
+              rarity: getWeaponStat(o.weapon.key).rarity,
+            },
+          ],
+        }
       const sets = Object.entries(o.sets)
       return {
+        ...shown,
         label: sets
           .map(([key, n]) =>
             sets.length > 1 ? `${s.setName(key)}` : `${n}× ${s.setName(key)}`
           )
           .join(' + '),
-        icons: sets.map(([key]) => ({
-          src: artifactDefIcon(key as never),
-        })),
-        value: o.total,
-        base: kqmSetsId(o.sets) === kqmSetsId(own.sets),
-        unmet: o.unmet,
+        icons: sets.map(([key]) => ({ src: artifactDefIcon(key as never) })),
       }
     })
   }, [result, ck, own, kind, s])
+  const usual = useMemo(
+    () => own && usualBase(kind, result.rankings[ck]?.[kind] ?? [], own),
+    [result, ck, own, kind]
+  )
+  const base = options?.some((o) => o.id === picked) ? picked : usual
+  const rows = useMemo(
+    () =>
+      options?.map(
+        ({ id, ...row }): CompareRow => ({ ...row, base: id === base })
+      ),
+    [options, base]
+  )
   const title =
     kind === 'weapons'
       ? s.t('page_team:teamOpt.kqm.share.weaponsTitle', {
@@ -811,7 +858,34 @@ function ComparePicture({
       aspectRatio={`${COMPARE_CHART_WIDTH} / ${compareChartHeight(rows)}`}
       render={render}
       watermark={watermark}
-      header={tabs}
+      header={
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: 3,
+            rowGap: 1.5,
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>{tabs}</Box>
+          {options && base && (
+            <Box sx={{ flex: { xs: '1 1 100%', md: '0 1 360px' }, pt: 0.5 }}>
+              <BasePick
+                options={options}
+                value={base}
+                usual={usual}
+                unmetLabel={s.t(
+                  'page_team:teamOpt.kqm.share.unmet',
+                  'ER unmet'
+                )}
+                onChange={onBase}
+              />
+            </Box>
+          )}
+        </Box>
+      }
       onClose={onClose}
     />
   )

@@ -22,12 +22,13 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SubstatToggle } from '../../artifact/SubstatToggle'
 import { useBuildCardData } from './buildCardData'
 import { CARD_HEIGHT, CARD_WIDTH, renderBuildCard } from './renderBuildCard'
+import { onLateShareFont } from './shareStyle'
 import { embedWatermark, pngWithRecord } from './shareWatermark'
 
 const canCopyImage = () =>
@@ -121,9 +122,9 @@ function BuildCardDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * A picture to share: its preview, then any controls (`children`), then Copy image and Download
- * PNG. `render` draws it, again whenever it changes: the last picture stays up meanwhile, and a
- * quick series of changes is drawn once.
+ * A picture to share: its preview (how it looks picked beside it, `side`), then any controls
+ * (`children`), then Copy image and Download PNG. `render` draws it, again whenever it changes: the
+ * last picture stays up meanwhile, and a quick series of changes is drawn once.
  */
 export function CardImageDialog({
   title,
@@ -134,6 +135,7 @@ export function CardImageDialog({
   format = 'png',
   watermark,
   header,
+  side,
   placeholder,
   onClose,
   children,
@@ -158,6 +160,12 @@ export function CardImageDialog({
   watermark?: () => unknown
   /** controls above the picture (what it shows: a member's tabs) */
   header?: ReactNode
+  /**
+   * how the picture looks (its layout and colors): beside it on a wide screen, under it on a
+   * phone. The picture then has a place of a fixed height, so that nothing moves from one pick to
+   * the next.
+   */
+  side?: ReactNode
   /**
    * shown in the picture's place while there is nothing to draw (`render` undefined): what to set
    * before it is made; absent: a placeholder of the picture's shape
@@ -220,6 +228,10 @@ export function CardImageDialog({
     []
   )
 
+  // (drawn before its font came: once more in it)
+  const [fontIn, setFontIn] = useState(false)
+  useEffect(() => onLateShareFont(() => setFontIn(true)), [])
+
   useEffect(() => {
     if (!render) return
     let cancelled = false
@@ -260,7 +272,7 @@ export function CardImageDialog({
       clearTimeout(timer)
       if (bgTimer) clearTimeout(bgTimer)
     }
-  }, [render, format, encodeCanvas])
+  }, [render, format, encodeCanvas, fontIn])
 
   const readyBlob =
     blobState && blobState.canvas === canvas ? blobState.blob : undefined
@@ -378,7 +390,7 @@ export function CardImageDialog({
     <ModalWrapper
       open
       onClose={onClose}
-      containerProps={{ maxWidth: 'lg' }}
+      containerProps={{ maxWidth: side ? 'xl' : 'lg' }}
       aria-labelledby="card-image-title"
     >
       <CardThemed>
@@ -403,74 +415,113 @@ export function CardImageDialog({
         </CardContent>
         <Divider />
         {header && <Box sx={{ px: 2, pt: 1 }}>{header}</Box>}
-        <CardContent>
-          {placeholder && !render ? (
-            placeholder
-          ) : error?.step === 'draw' ? (
-            <Alert severity="error" title={error.detail}>
-              {problem}
-            </Alert>
-          ) : canvas ? (
-            <Box sx={{ position: 'relative' }}>
-              <Box
-                onClick={touch ? () => setZoomed((z) => !z) : undefined}
-                sx={{
-                  overflow: zoomed ? 'auto' : 'visible',
-                  maxHeight: zoomed ? '65vh' : undefined,
-                  borderRadius: 1,
-                }}
-              >
+        <Box
+          sx={
+            side
+              ? {
+                  display: { md: 'grid' },
+                  gridTemplateColumns: 'minmax(0, 1fr) 316px',
+                }
+              : undefined
+          }
+        >
+          <CardContent sx={{ minWidth: 0 }}>
+            {placeholder && !render ? (
+              placeholder
+            ) : error?.step === 'draw' ? (
+              <Alert severity="error" title={error.detail}>
+                {problem}
+              </Alert>
+            ) : canvas ? (
+              <Box sx={{ position: 'relative', ...(side ? frameSx : {}) }}>
                 <CanvasPreview
                   canvas={canvas}
                   alt={alt}
                   zoomed={zoomed}
                   busy={busy}
+                  framed={!!side}
+                  onZoom={
+                    touch || side ? () => setZoomed((z) => !z) : undefined
+                  }
+                />
+                {(touch || side) && (
+                  <IconButton
+                    size="small"
+                    onClick={() => setZoomed((z) => !z)}
+                    aria-label={
+                      zoomed
+                        ? t('buildCard.zoomOut', 'Fit to screen')
+                        : t('buildCard.zoomIn', 'Zoom in')
+                    }
+                    sx={{
+                      position: 'absolute',
+                      right: 8,
+                      bottom: 8,
+                      color: '#fff',
+                      bgcolor: 'rgba(0, 0, 0, 0.55)',
+                      '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.7)' },
+                    }}
+                  >
+                    {zoomed ? (
+                      <ZoomOutRoundedIcon fontSize="small" />
+                    ) : (
+                      <ZoomInRoundedIcon fontSize="small" />
+                    )}
+                  </IconButton>
+                )}
+                {busy && (
+                  <LinearProgress
+                    sx={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      borderRadius: 1,
+                      // (a quick one is over before it would show)
+                      animation: 'pictureBusy 0s .3s both',
+                      '@keyframes pictureBusy': {
+                        from: { opacity: 0 },
+                        to: { opacity: 1 },
+                      },
+                    }}
+                  />
+                )}
+              </Box>
+            ) : (
+              <Box
+                sx={
+                  side
+                    ? { ...frameSx, display: 'grid', placeItems: 'center' }
+                    : undefined
+                }
+              >
+                <Skeleton
+                  variant="rounded"
+                  sx={{
+                    width: '100%',
+                    height: 'auto',
+                    maxHeight: '100%',
+                    aspectRatio,
+                  }}
                 />
               </Box>
-              {touch && (
-                <IconButton
-                  size="small"
-                  onClick={() => setZoomed((z) => !z)}
-                  aria-label={
-                    zoomed
-                      ? t('buildCard.zoomOut', 'Fit to screen')
-                      : t('buildCard.zoomIn', 'Zoom in')
-                  }
-                  sx={{
-                    position: 'absolute',
-                    right: 8,
-                    bottom: 8,
-                    color: '#fff',
-                    bgcolor: 'rgba(0, 0, 0, 0.55)',
-                    '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.7)' },
-                  }}
-                >
-                  {zoomed ? (
-                    <ZoomOutRoundedIcon fontSize="small" />
-                  ) : (
-                    <ZoomInRoundedIcon fontSize="small" />
-                  )}
-                </IconButton>
-              )}
-              {busy && (
-                <LinearProgress
-                  sx={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    borderRadius: 1,
-                  }}
-                />
-              )}
+            )}
+          </CardContent>
+          {side && (
+            <Box
+              sx={{
+                p: { xs: 1, md: 2 },
+                pt: { xs: 0.5, md: 2 },
+                pb: { xs: 2 },
+                minWidth: 0,
+                borderLeft: { md: '1px solid' },
+                borderColor: { md: 'divider' },
+              }}
+            >
+              {side}
             </Box>
-          ) : (
-            <Skeleton
-              variant="rounded"
-              sx={{ width: '100%', height: 'auto', aspectRatio }}
-            />
           )}
-        </CardContent>
+        </Box>
         {children && (
           <>
             <Divider />
@@ -505,7 +556,7 @@ export function CardImageDialog({
           {canCopyImage() && (
             <Button
               variant="outlined"
-              color="neutral400"
+              color="inherit"
               startIcon={canShare ? undefined : <ContentCopyIcon />}
               onClick={copy}
               disabled={
@@ -535,7 +586,7 @@ export function CardImageDialog({
           )}
           <Button
             variant={canShare ? 'outlined' : 'contained'}
-            color={canShare ? 'neutral400' : undefined}
+            color={canShare ? 'inherit' : undefined}
             startIcon={<DownloadIcon />}
             onClick={download}
             disabled={
@@ -562,26 +613,42 @@ export function CardImageDialog({
   )
 }
 
+/**
+ * The place of a picture with its look picked beside it: as high whatever the picture's shape, and
+ * no less than what is beside it
+ */
+const frameSx = {
+  height: { md: '100%' },
+  minHeight: { md: 'min(70vh, 700px)' },
+} as const
+
 /** Displays the rendered canvas directly without blocking preview on PNG encoding. */
 function CanvasPreview({
   canvas,
   alt,
   zoomed,
   busy,
+  framed,
+  onZoom,
 }: {
   canvas: HTMLCanvasElement
   alt: string
   zoomed: boolean
   busy: boolean
+  /** whole in its place, in the middle (from tablets up) */
+  framed: boolean
+  /** a click zooms in on where it is, and out again */
+  onZoom?: () => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
+  /** what to zoom in on, as fractions of the picture */
+  const at = useRef<[number, number]>([0, 0])
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     canvas.setAttribute('role', 'img')
     canvas.setAttribute('aria-label', alt)
     canvas.style.display = 'block'
-    canvas.style.maxWidth = 'none'
     canvas.style.height = 'auto'
     canvas.style.borderRadius = '4px'
     host.replaceChildren(canvas)
@@ -590,11 +657,56 @@ function CanvasPreview({
     }
   }, [canvas, alt])
   useEffect(() => {
-    canvas.style.width = zoomed ? `max(100%, ${canvas.width / 2}px)` : '100%'
+    const whole = framed && !zoomed
+    canvas.style.width = zoomed
+      ? `max(${framed ? 170 : 100}%, ${canvas.width / 2}px)`
+      : whole
+        ? 'auto'
+        : '100%'
+    canvas.style.maxWidth = whole ? '100%' : 'none'
+    canvas.style.maxHeight = whole ? '100%' : 'none'
+  }, [canvas, zoomed, framed])
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !zoomed) return
+    const [x, y] = at.current
+    host.scrollLeft = x * host.scrollWidth - host.clientWidth / 2
+    host.scrollTop = y * host.scrollHeight - host.clientHeight / 2
+  }, [zoomed])
+  useEffect(() => {
     canvas.style.opacity = busy ? '0.7' : '1'
-    canvas.style.transition = 'opacity 150ms'
-  }, [canvas, zoomed, busy])
-  return <Box ref={hostRef} />
+    // (a quick drawing does not dim the one before it)
+    canvas.style.transition = busy ? 'opacity 150ms 300ms' : 'opacity 100ms'
+  }, [canvas, busy])
+  return (
+    <Box
+      ref={hostRef}
+      onClick={
+        onZoom &&
+        ((e: MouseEvent) => {
+          const { left, top, width, height } = canvas.getBoundingClientRect()
+          at.current = [(e.clientX - left) / width, (e.clientY - top) / height]
+          onZoom()
+        })
+      }
+      sx={{
+        overflow: zoomed ? 'auto' : 'visible',
+        maxHeight: zoomed ? '65vh' : undefined,
+        borderRadius: 1,
+        cursor: onZoom && (zoomed ? 'zoom-out' : 'zoom-in'),
+        ...(framed && {
+          position: { md: 'absolute' },
+          inset: 0,
+          maxHeight: zoomed ? { xs: '65vh', md: 'none' } : undefined,
+          ...(!zoomed && {
+            display: { md: 'grid' },
+            gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)',
+            placeItems: 'center',
+          }),
+        }),
+      }}
+    />
+  )
 }
 
 /** A name as a file name: letters and digits only ("Furina", "SandroneMityaDanica") */

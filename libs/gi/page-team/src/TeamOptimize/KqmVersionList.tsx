@@ -29,18 +29,13 @@ import type {
 } from '@genshin-optimizer/gi/ui'
 import {
   BETA_LABEL,
-  CardImageDialog,
   CharacterName,
   CharacterSingleSelectionModal,
   currentRelease,
   kqmCardFace,
   RenameField,
-  renderVersionsCard,
-  SheetThemePicker,
   safeName,
-  useSheetTheme,
-  versionsCardHeight,
-  versionsCardWidth,
+  VersionsPictureDialog,
 } from '@genshin-optimizer/gi/ui'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded'
@@ -101,6 +96,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { cardRotations } from './cardTurns'
 import { formatRateFull } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
 import { kqmRunNotes } from './kqmRunNotes'
@@ -2871,7 +2867,6 @@ function VersionsShare({
   const { gender } = useDBMeta()
   const database = useDatabase()
   const [open, setOpen] = useState(false)
-  const [theme, setTheme] = useSheetTheme()
   // the teams' order on it: best first, or as arranged
   const [order, setOrder] = useState<'dps' | 'custom'>('dps')
   const [arranged, setArranged] = useState<string[]>([])
@@ -2892,11 +2887,10 @@ function VersionsShare({
       // (its own settings: constellations, the ER calculator's field time, its ER targets)
       const teamKqm = database.teams.get(row.id)?.teamOpt?.kqm
       const calc = teamKqm?.energyCalculator
-      const rotation = shownRotation(
-        database.teams.get(row.id)?.rotationDocuments?.kqm,
-        row.members.map((ck) => ({ characterKey: ck, name: charName(ck) })),
-        t as unknown as TFunction
-      )
+      const names = row.members.map((ck) => ({
+        characterKey: ck,
+        name: charName(ck),
+      }))
       // (a run kept in brief before its ER needed was: its full result's, else the team's target)
       const saved = summary.er
         ? undefined
@@ -2933,10 +2927,7 @@ function VersionsShare({
               name: t(`artifactNames_gen:${key}`),
               icon: artifactDefIcon(key as never),
             })),
-            share:
-              summary.total > 0
-                ? `${((damage / summary.total) * 100).toFixed(0)}%`
-                : '–',
+            share: summary.total > 0 ? damage / summary.total : undefined,
             field:
               summary.field?.[ck] !== undefined
                 ? `${summary.field[ck].toFixed(1)}s`
@@ -2952,13 +2943,22 @@ function VersionsShare({
           }
         }),
         dps: formatRateFull(summary.total, time),
+        value: summary.total / (time || 1),
         seconds: time !== undefined ? `${time.toFixed(1)} s` : undefined,
-        rotation: rotation.turns,
-        opener: rotation.opener,
+        rotations: cardRotations(
+          shownRotation(
+            database.teams.get(row.id)?.rotationDocuments?.kqm,
+            names,
+            t as unknown as TFunction
+          ),
+          names,
+          t('page_team:teamOpt.kqm.share.rotation', 'Rotation')
+        ),
       }
     })
     const entries = best.map((row, i) => ({ row, team: teams[i] }))
     return {
+      title: root?.name ?? '',
       entries,
       notes: root
         ? kqmRunNotes({
@@ -2971,9 +2971,8 @@ function VersionsShare({
       beta: betaOf(keys).length ? BETA_LABEL : undefined,
       labels: {
         dps: shown.some((r) => r.summary?.rotationTime) ? 'DPS' : 'DPR',
-        rotation: t('page_team:teamOpt.kqm.share.rotation', 'Rotation'),
         share: t('page_team:teamOpt.versions.cellShare', 'Share'),
-        field: t('page_team:teamOpt.versions.cellField', 'FT'),
+        field: t('page_team:teamOpt.kqm.share.colField', 'Field'),
         er: t('page_team:teamOpt.versions.cellEr', 'ER req'),
         stamp: shareStamp(),
       },
@@ -2994,10 +2993,6 @@ function VersionsShare({
       ranked: order === 'dps',
     }
   }, [sheet, order, arranged, left])
-  const render = useMemo(
-    () => (data ? () => renderVersionsCard(data, theme) : undefined),
-    [data, theme]
-  )
   const rootName = database.teams.get(rootId)?.name ?? ''
   return (
     <>
@@ -3039,7 +3034,7 @@ function VersionsShare({
         </span>
       </Tooltip>
       {open && data && (
-        <CardImageDialog
+        <VersionsPictureDialog
           title={t(
             'page_team:teamOpt.versions.shareDialog',
             'Versions compared'
@@ -3049,9 +3044,7 @@ function VersionsShare({
             team: rootName,
           })}
           fileName={`${safeName(rootName)}-versions`}
-          aspectRatio={`${versionsCardWidth(data.teams.length)} / ${versionsCardHeight(data.teams.length, data.notes, theme, data.labels.stamp)}`}
-          render={render}
-          header={<SheetThemePicker value={theme} onChange={setTheme} />}
+          data={data}
           watermark={() => ({
             app: 'Stellar Optimizer',
             version: currentRelease.version,
@@ -3089,7 +3082,7 @@ function VersionsShare({
               onLeave={setLeft}
             />
           )}
-        </CardImageDialog>
+        </VersionsPictureDialog>
       )}
     </>
   )

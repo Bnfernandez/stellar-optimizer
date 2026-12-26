@@ -12,11 +12,7 @@ import type {
   CharacterKey,
   WeaponKey,
 } from '@genshin-optimizer/gi/consts'
-import {
-  allArtifactSlotKeys,
-  charKeyToLocGenderedCharKey,
-  maxLevel,
-} from '@genshin-optimizer/gi/consts'
+import { allArtifactSlotKeys, maxLevel } from '@genshin-optimizer/gi/consts'
 import type { ICachedWeapon, TeamOpt } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
 import { getCharEle } from '@genshin-optimizer/gi/stats'
@@ -29,19 +25,14 @@ import {
   BETA_LABEL,
   bentoTileInSx,
   bentoTileSx,
-  CardImageDialog,
   CharacterName,
   EnemySummary,
   enemyDetails,
-  KQM_CARD_HEIGHT,
-  KQM_CARD_WIDTH,
   kqmCardFace,
   quickTooltipProps,
-  renderKqmCard,
-  SheetThemePicker,
   safeName,
+  TeamPictureDialog,
   tcPieces,
-  useSheetTheme,
   WeaponDetails,
   WeaponName,
 } from '@genshin-optimizer/gi/ui'
@@ -59,6 +50,7 @@ import type { TFunction } from 'i18next'
 import type { MouseEvent, ReactNode } from 'react'
 import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cardRotations } from './cardTurns'
 import { formatRateFull, mainStatCaption } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
 import { memberLevel, NewDot } from './memberBadges'
@@ -1150,9 +1142,14 @@ export function SheetPictureDialog({
           seconds: rotationTime,
         })
       : undefined,
-    length: rotationTime ? `${rotationTime}s` : undefined,
-    rotation: rotation.turns,
-    opener: rotation.opener,
+    rotations: cardRotations(
+      rotation,
+      rows.map(({ characterKey }) => ({
+        characterKey,
+        name: name.get(characterKey) ?? characterKey,
+      })),
+      t('page_team:teamOpt.kqm.share.rotation', 'Rotation')
+    ),
     ...(enemy ? { enemy: enemyDetails(t as never, enemy) } : {}),
     notes: optimized
       ? t(
@@ -1172,39 +1169,33 @@ export function SheetPictureDialog({
     labels: {
       team: t('page_team:teamOpt.kqm.share.colTeam', 'Team'),
       damage: t('page_team:teamOpt.kqm.share.colDamage', 'Damage'),
-      dist: t('page_team:teamOpt.kqm.share.colShare', 'Share'),
+      share: t('page_team:teamOpt.kqm.share.colShare', 'Share'),
       field: t('page_team:teamOpt.kqm.share.colField', 'Field'),
       er: 'ER',
       total: t('page_team:teamOpt.kqm.share.total', 'Total'),
       dpr: 'DPR',
       dps: 'DPS',
-      rotation: t('page_team:teamOpt.kqm.share.rotation', 'Rotation'),
       enemy: t('page_team:teamOpt.kqm.share.enemy', 'Enemy'),
       notes: t('page_team:teamOpt.kqm.share.notes', 'Notes'),
       siteName: shareStamp(),
       member: t('page_team:teamOpt.kqm.share.colMember', 'Member'),
       weapon: t('page_team:teamOpt.kqm.share.colWeapon', 'Weapon'),
       sets: t('page_team:teamOpt.kqm.share.colSets', 'Artifacts'),
-      teamDps: t('page_team:teamOpt.kqm.share.teamDps', 'Team DPS'),
-      perRotation: t('page_team:teamOpt.kqm.share.perRotation', 'Per rotation'),
     },
   }
-  const [theme, setTheme] = useSheetTheme()
   // (drawn again only when what it shows changes, e.g. the members' ER once worked out)
   const key = JSON.stringify(data)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `data`
-  const render = useMemo(() => () => renderKqmCard(data, theme), [key, theme])
+  const shown = useMemo(() => data, [key])
   return (
-    <CardImageDialog
+    <TeamPictureDialog
       title={t('page_team:teamOpt.sheet.pictureTitle', 'Team sheet')}
       alt={t('page_team:teamOpt.sheet.pictureAlt', {
         defaultValue: 'The builds and rotation of {{team}}',
         team: teamName,
       })}
       fileName={`${safeName(teamName)}-sheet`}
-      aspectRatio={`${KQM_CARD_WIDTH} / ${KQM_CARD_HEIGHT}`}
-      render={render}
-      header={<SheetThemePicker value={theme} onChange={setTheme} />}
+      data={shown}
       onClose={onClose}
     />
   )

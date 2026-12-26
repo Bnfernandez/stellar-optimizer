@@ -1,0 +1,406 @@
+import type { ShareKit } from './kit'
+
+/** A member as every share picture draws it */
+export type ShareMember = {
+  name: string
+  constellation: number
+  /** its level, when below the cap */
+  level?: number
+  /** its element's color */
+  hue: string
+  face?: HTMLImageElement
+  splash?: HTMLImageElement
+  /** where the face is in its splash (fractions of its width and height) */
+  splashFace?: readonly [number, number]
+}
+
+/** A member's turn in a rotation */
+export type ShareTurn = {
+  /** as written: "Furina E Q" */
+  text: string
+  /** whose turn it is (its place in the team), and the turn without its name: "E Q" */
+  member?: number
+  actions?: string
+}
+/** A labelled rotation: the one that goes round, or what is played before it */
+export type ShareRotation = { label: string; turns: readonly ShareTurn[] }
+
+/** Words in as few lines of `max` as they need */
+function wrapWords(k: ShareKit, value: string, max: number, size: number) {
+  const lines: string[] = []
+  for (const word of value.split(' ')) {
+    const last = lines[lines.length - 1]
+    if (
+      last !== undefined &&
+      k.width(`${last} ${word}`, { size, weight: 650 }) <= max
+    )
+      lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  return lines
+}
+
+const chipOf = (size: number) => ({
+  h: Math.round(size * 2.1),
+  size,
+  gap: Math.round(size * 0.42),
+  lead: Math.round(size * 1.32),
+  pad: Math.round(size * 0.68),
+})
+type ChipType = ReturnType<typeof chipOf>
+
+type Chip = {
+  turn: ShareTurn
+  member?: ShareMember
+  lines: string[]
+  w: number
+  h: number
+}
+
+/** The turns as chips in rows of at most `w`: a member's face and what it does */
+function chipRows(
+  k: ShareKit,
+  turns: readonly ShareTurn[],
+  members: readonly ShareMember[],
+  w: number,
+  CHIP: ChipType
+) {
+  const rows: Chip[][] = []
+  let used = Number.POSITIVE_INFINITY
+  for (const turn of turns) {
+    const member = turn.member !== undefined ? members[turn.member] : undefined
+    const text = member?.face ? turn.actions || turn.text : turn.text
+    const side = (member?.face ? CHIP.h : 0) + 2 * CHIP.pad
+    const lines = wrapWords(k, text, w - side, CHIP.size)
+    const chip = {
+      turn,
+      member,
+      lines,
+      w:
+        side +
+        Math.max(
+          ...lines.map((l) => k.width(l, { size: CHIP.size, weight: 650 }))
+        ),
+      h: CHIP.h + (lines.length - 1) * CHIP.lead,
+    }
+    if (used + CHIP.gap + chip.w > w) {
+      rows.push([])
+      used = -CHIP.gap
+    }
+    rows[rows.length - 1].push(chip)
+    used += CHIP.gap + chip.w
+  }
+  return rows
+}
+
+/** The turns as chips from `x`, `y`; returns their height */
+export function drawChips(
+  k: ShareKit,
+  turns: readonly ShareTurn[],
+  members: readonly ShareMember[],
+  x: number,
+  y: number,
+  w: number,
+  size = 19
+): number {
+  const CHIP = chipOf(size)
+  let cy = y
+  for (const row of chipRows(k, turns, members, w, CHIP)) {
+    let cx = x
+    const h = Math.max(...row.map((c) => c.h))
+    for (const chip of row) {
+      const { member } = chip
+      const own = member?.face ? CHIP.h : 0
+      const at = cx
+      k.ctx.save()
+      k.path(at, cy, chip.w, chip.h, size * 0.47)
+      k.ctx.clip()
+      k.fill(at, cy, chip.w, chip.h, member ? k.tint(member.hue) : k.p.panel)
+      if (member && own) {
+        k.fill(at, cy, own, chip.h, k.tint(member.hue, 'portrait'))
+        k.face(member.face, at, cy, own, own)
+      }
+      k.ctx.restore()
+      const tx = at + own + CHIP.pad
+      chip.lines.forEach((line, i) =>
+        k.text(line, tx, k.middle(cy + CHIP.h / 2 + i * CHIP.lead, CHIP.size), {
+          size: CHIP.size,
+          weight: 650,
+        })
+      )
+      cx += chip.w + CHIP.gap
+    }
+    cy += h + CHIP.gap
+  }
+  return Math.max(0, cy - y - CHIP.gap)
+}
+
+/** The rotations, each behind its label; returns their height */
+export function drawRotations(
+  k: ShareKit,
+  rotations: readonly ShareRotation[],
+  members: readonly ShareMember[],
+  x: number,
+  y: number,
+  w: number,
+  gap = 14,
+  size = 19
+): number {
+  const shown = rotations.filter((r) => r.turns.length)
+  const label = {
+    size: Math.round(size * 0.9),
+    weight: 650,
+    color: k.p.muted,
+  }
+  const labelW = Math.max(0, ...shown.map((r) => k.width(r.label, label))) + 20
+  let cy = y
+  for (const r of shown) {
+    k.text(r.label, x, k.middle(cy + chipOf(size).h / 2, label.size), label)
+    cy += drawChips(k, r.turns, members, x + labelW, cy, w - labelW, size) + gap
+  }
+  return Math.max(0, cy - y - gap)
+}
+
+/**
+ * The rotations as a sheet writes them: the turns' text in bold, " › " between them, centred on as
+ * many lines as they need; returns their height
+ */
+export function drawTurnLines(
+  k: ShareKit,
+  turns: readonly ShareTurn[],
+  x: number,
+  y: number,
+  w: number,
+  size = 22
+): number {
+  const type = { size, weight: 700 }
+  const sep = k.width('›', type) + 2 * size * 0.55
+  const lines: { parts: string[]; w: number }[] = []
+  for (const { text } of turns) {
+    // (a turn longer than a line goes on under itself)
+    for (const [i, part] of wrapWords(k, text, w, size).entries()) {
+      const partW = k.width(part, type)
+      const last = lines[lines.length - 1]
+      if (!i && last && last.w + sep + partW <= w) {
+        last.parts.push(part)
+        last.w += sep + partW
+      } else lines.push({ parts: [part], w: partW })
+    }
+  }
+  const lead = Math.round(size * 1.5)
+  lines.forEach((line, i) => {
+    let cx = x + (w - line.w) / 2
+    const at = k.middle(y + lead / 2 + i * lead, size)
+    line.parts.forEach((part, j) => {
+      if (j) {
+        k.text('›', cx + sep / 2, at, {
+          ...type,
+          align: 'center',
+          color: k.p.muted,
+        })
+        cx += sep
+      }
+      cx += k.text(part, cx, at, type)
+    })
+  })
+  return lines.length * lead
+}
+
+/** The site's mark and stamp, ending at `right`; returns the width they take */
+export function drawStamp(
+  k: ShareKit,
+  stamp: string,
+  mark: HTMLImageElement | undefined,
+  right: number,
+  cy: number,
+  size = 15
+): number {
+  const type = { size, weight: 500, color: k.p.muted }
+  const w = k.width(stamp, type)
+  k.text(stamp, right, k.middle(cy, size), { ...type, align: 'right' })
+  if (!mark) return w
+  const s = Math.round(size * 1.4)
+  k.ctx.save()
+  k.path(right - w - s - 9, cy - s / 2, s, s, 5)
+  k.ctx.clip()
+  k.icon(mark, right - w - s - 9, cy - s / 2, s)
+  k.ctx.restore()
+  return w + s + 9
+}
+
+/** Notes on lines of `max`: each whole where it fits one, else cut between its parts (" · ") */
+function noteLines(
+  k: ShareKit,
+  notes: readonly string[],
+  max: number,
+  size: number
+) {
+  const fits = (line: string) => k.width(line, { size, weight: 500 }) <= max
+  const lines: string[] = []
+  const add = (piece: string, sep: string) => {
+    const last = lines[lines.length - 1]
+    const both = `${last}${sep}${piece}`
+    if (last !== undefined && fits(both)) lines[lines.length - 1] = both
+    else lines.push(piece)
+  }
+  for (const note of notes.filter(Boolean)) {
+    if (fits(note)) add(note, '  ·  ')
+    else
+      note.split(' · ').forEach((piece, i) => add(piece, i ? ' · ' : '  ·  '))
+  }
+  return lines
+}
+
+/**
+ * The foot: what the figures were worked out under, on as many lines as it needs, and the site's
+ * stamp at the right (under them where they need the whole width); returns its height
+ */
+export function drawFoot(
+  k: ShareKit,
+  notes: readonly string[],
+  stamp: string,
+  mark: HTMLImageElement | undefined,
+  x: number,
+  y: number,
+  w: number,
+  size = 17
+): number {
+  const lead = Math.round(size * 1.5)
+  const type = { size, weight: 500, color: k.p.muted }
+  const beside =
+    w - k.width(stamp, { size: 15, weight: 500 }) - (mark ? 30 : 0) - 40
+  const short = noteLines(k, notes, beside, size)
+  const fits = short.every((line) => k.width(line, type) <= beside)
+  const lines = fits ? short : noteLines(k, notes, w, size)
+  const max = fits ? beside : w
+  lines.forEach((line, i) =>
+    k.text(line, x, k.middle(y + lead / 2 + i * lead, size), {
+      ...type,
+      max,
+      min: 12,
+    })
+  )
+  const under = fits ? 0 : lines.length
+  drawStamp(k, stamp, mark, x + w, y + (under + 0.5) * lead)
+  return Math.max(1, lines.length + (fits ? 0 : 1)) * lead
+}
+
+/**
+ * The head: the picture's title and a line under it at the left, its figure large at the right;
+ * returns its height
+ */
+export function drawHead(
+  k: ShareKit,
+  o: {
+    title: string
+    line: string
+    figure: string
+    unit: string
+  },
+  x: number,
+  y: number,
+  w: number,
+  { size = 76, title = 34 }: { size?: number; title?: number } = {}
+): number {
+  const unitO = {
+    size: Math.round(size * 0.36),
+    weight: 700,
+    color: k.p.muted,
+  }
+  const unitW = k.width(o.unit, unitO)
+  const figureO = { size, weight: 800, tracking: -size * 0.03 }
+  const figureW = k.width(o.figure, figureO)
+  const room = w - unitW - figureW - size * 0.12 - 40
+  const heavy = { min: 20, weight: 780 } as const
+  const near = Math.round(title * 0.82)
+  // (a title on two lines is set smaller)
+  const one = k.fit(o.title, room, { ...heavy, size: title, near })
+  const { lines, size: px } =
+    one.size >= near && !one.lines[0].endsWith('…')
+      ? one
+      : k.fit(o.title, room, { ...heavy, size: near, lines: 3 })
+  const lead = Math.round(px * 1.16)
+  const total = lines.length * lead + (o.line ? 30 : 0)
+  const h = Math.max(Math.round(size * 1.08), total)
+  const base = y + h * 0.5 + size * 0.36
+  k.text(o.unit, x + w, base, { ...unitO, align: 'right' })
+  k.text(o.figure, x + w - unitW - size * 0.12, base, {
+    ...figureO,
+    align: 'right',
+  })
+  const top = y + (h - total) / 2
+  lines.forEach((line, i) =>
+    k.text(line, x, k.middle(top + lead / 2 + i * lead, px), {
+      size: px,
+      weight: 780,
+      tracking: -px * 0.012,
+    })
+  )
+  if (o.line)
+    k.text(o.line, x, k.middle(top + lines.length * lead + 18, 19), {
+      size: 19,
+      weight: 550,
+      color: k.p.muted,
+      max: room,
+      min: 14,
+    })
+  return h
+}
+
+/**
+ * A member's investment ("C2", "C2R1") as a plate, its color rising with the constellation so the
+ * higher ones are seen at once; `right`: `x` is its right edge
+ */
+export function drawPlate(
+  k: ShareKit,
+  value: string,
+  cons: number,
+  x: number,
+  y: number,
+  size = 16,
+  right = false
+): number {
+  const type = { size, weight: 760 }
+  const w = k.width(value, type) + size * 0.84
+  const h = Math.round(size * 1.5)
+  const [ground, color] =
+    cons >= 6
+      ? ['#e8b04a', '#2b1c00']
+      : cons >= 3
+        ? ['#8a63dc', '#ffffff']
+        : cons >= 1
+          ? ['#3f74d6', '#ffffff']
+          : k.p.dark
+            ? ['#e4e2dc', '#23252b']
+            : ['#ffffff', '#3b414d']
+  const left = right ? x - w : x
+  k.round(left, y, w, h, size * 0.36, ground)
+  k.text(value, left + w / 2, k.middle(y + h / 2, size), {
+    ...type,
+    align: 'center',
+    color,
+  })
+  return w
+}
+
+/** How far in a grid's cell starts (`step`: a cell and its gap): a last row not full is centred */
+export const cellX = (i: number, n: number, cols: number, step: number) => {
+  const inRow = Math.min(cols, n - Math.floor(i / cols) * cols)
+  return ((i % cols) + (cols - inRow) / 2) * step
+}
+
+/** The title of a picture without a figure of its own; returns its height */
+export function drawTitle(
+  k: ShareKit,
+  title: string,
+  x: number,
+  y: number,
+  w: number,
+  size = 34
+): number {
+  const type = { size, min: 20, weight: 780, lines: 2 } as const
+  const { lines, size: px } = k.fit(title, w, type)
+  const h = lines.length * px * 1.22
+  k.block(title, x, y, w, h, { ...type, size: px })
+  return h
+}
