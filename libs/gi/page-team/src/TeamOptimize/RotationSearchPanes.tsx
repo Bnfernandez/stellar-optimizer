@@ -104,7 +104,8 @@ export const SearchSettingsPane = memo(function SearchSettingsPane({
   onKinds,
   running,
   finishing,
-  disabled,
+  disabled: isOff,
+  waits,
   searched,
   onStart,
   onStop,
@@ -134,6 +135,8 @@ export const SearchSettingsPane = memo(function SearchSettingsPane({
   finishing?: boolean
   /** Nothing can be searched or set now: a rotation is being used */
   disabled?: boolean
+  /** …or the tab still looks for the builds of one used */
+  waits?: boolean
   /** A search has run: its button searches again */
   searched: boolean
   onStart: () => void
@@ -147,6 +150,7 @@ export const SearchSettingsPane = memo(function SearchSettingsPane({
     if (running) setOpen(false)
   }, [running])
   const budgetText = (s: number) => (s < 60 ? `${s} s` : `${s / 60} min`)
+  const disabled = isOff || waits
   const locked = running || !!disabled
   const anyKind = Object.values(kinds).some(Boolean)
   const mainName = names.find((n) => n.characterKey === main)?.name
@@ -170,9 +174,11 @@ export const SearchSettingsPane = memo(function SearchSettingsPane({
       startIcon={<AutoFixHighIcon />}
       sx={[{ minWidth: 112 }, giCtaSx]}
     >
-      {searched
-        ? t('teamOpt.search.again', 'Search again')
-        : t('teamOpt.search.start', 'Search')}
+      {waits
+        ? t('teamOpt.search.waits', 'Finishing builds…')
+        : searched
+          ? t('teamOpt.search.again', 'Search again')
+          : t('teamOpt.search.start', 'Search')}
     </Button>
   )
   const controls = (

@@ -84,6 +84,7 @@ async function runKqm({
   attackStates,
   onEarly,
   from,
+  atLeast,
   only,
   skipRankings,
   keepWorkers,
@@ -122,6 +123,7 @@ async function runKqm({
     only,
     skipRankings,
     spaceLimits,
+    atLeast,
     teamId,
     teamOpt,
   })
@@ -129,6 +131,7 @@ async function runKqm({
     builds,
     constellations,
     filtersFor,
+    given,
     keptMembers,
     lockRefitSpace,
     refitted,
@@ -202,6 +205,7 @@ async function runKqm({
     noteTaken,
     rankOneCopy,
     settlePlay,
+    takeBetter,
     teamGear,
     warmUp,
   } = runAdoption
@@ -414,6 +418,25 @@ async function runKqm({
         await descend(descent.rounds + 1, descent.rounds + ADOPT_ROUNDS)
       return true
     }
+    let toBeat = given
+    /** On from the builds it was given, once, where they beat those it has settled on */
+    const takeGiven = async () => {
+      const state = toBeat
+      toBeat = undefined
+      return !!state && (await takeBetter(state))
+    }
+    /** The better of those it has settled on and those it settles on from the ones given */
+    const settleFromGiven = async (state: NonNullable<typeof given>) => {
+      const own = { ...builds }
+      take(state)
+      await replayBuilds()
+      await settleShort()
+      await descend(descent.rounds + 1, descent.rounds + maxRounds)
+      if (await replayBuilds())
+        await descend(descent.rounds + 1, descent.rounds + ADOPT_ROUNDS)
+      await settlePlay()
+      await takeBetter(own)
+    }
     // (from another run's builds: its rounds only, unless skipRankings still settles play)
     for (let pass = 0; !from || skipRankings; pass++) {
       // (played again with the builds as they are now, while that changes the play: the rankings
@@ -435,6 +458,7 @@ async function runKqm({
       }
       if (skipRankings) {
         if (await goOnWithAll()) continue
+        if (given) await settleFromGiven(given)
         break
       }
       const wentBack = !comparison && maxRounds > 0 && (await keepBestTeam())
@@ -486,7 +510,7 @@ async function runKqm({
         }
       }
       if (!took) {
-        if (!(await goOnWithAll())) break
+        if (!(await goOnWithAll()) && !(await takeGiven())) break
         pass = -1
       }
     }

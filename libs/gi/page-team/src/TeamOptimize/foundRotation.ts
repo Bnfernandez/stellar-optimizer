@@ -2,7 +2,7 @@ import {
   hash53,
   type TeamOptResult,
 } from '@genshin-optimizer/engine/optimizers/team'
-import type { BonusStats } from '@genshin-optimizer/engine/team'
+import type { BonusStats, RunAttackState } from '@genshin-optimizer/engine/team'
 import { teamOptMembers } from '@genshin-optimizer/engine/team'
 import type { CharacterKey, GenderKey } from '@genshin-optimizer/gi/consts'
 import type { ArtCharDatabase, TeamOpt } from '@genshin-optimizer/gi/db'
@@ -30,7 +30,7 @@ import {
   writeStored,
 } from './rotationStore'
 import { teamRoster, unorderedRoster } from './runScope'
-import { adoptKqmRun } from './useKqmRun'
+import { adoptKqmRun, finishKqmRun } from './useKqmRun'
 import {
   damageInputsKey,
   inventoryRequirementsKey,
@@ -171,8 +171,8 @@ function keepTab(database: ArtCharDatabase, teamId: string) {
 /**
  * A rotation a search found made the tab's own, its first rotation with it: written, its Automatic
  * ER saved, played, and the run that found its builds the tab's last one, so the tab shows the DPS
- * the search listed. Without `run` only the rotation. Gives back its undo; undefined: it does not
- * play, and nothing changed.
+ * the search listed, and goes on from there where those are quick ones. Without `run` only the
+ * rotation. Gives back its undo; undefined: it does not play, and nothing changed.
  */
 export async function applyFoundRotation({
   database,
@@ -183,6 +183,7 @@ export async function applyFoundRotation({
   rotation: { text, opener },
   saved,
   run,
+  attackStates,
   adoptTeamRun,
 }: {
   database: ArtCharDatabase
@@ -194,6 +195,8 @@ export async function applyFoundRotation({
   /** The tab's rotation settings the search played with */
   saved: TabRotation
   run?: FoundRun
+  /** The states a KQM run gives every attack */
+  attackStates?: readonly RunAttackState[]
   adoptTeamRun: AdoptTeamRun
 }): Promise<(() => void) | undefined> {
   const kqm = tab === 'kqm'
@@ -224,6 +227,8 @@ export async function applyFoundRotation({
   const putSearchBack =
     run &&
     keepSearch(tab, teamId, searchSettingsKey(database, teamId, tab, settings))
+  if (run?.tab === 'kqm' && run.isUnfinished)
+    finishKqmRun(database, gender, i18n, teamId, attackStates)
   return () => {
     putBack()
     putRunBack?.()

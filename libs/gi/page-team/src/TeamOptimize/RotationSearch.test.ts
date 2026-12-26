@@ -145,6 +145,32 @@ describe('the builds a tab finds for a rotation', () => {
     expect(next.manualEr).toBe(false)
   })
 
+  it('the KQM tab’s, quickly: about its own from those of another rotation, which its run goes on from', async () => {
+    const builds = tabs.kqm('calculator')
+    const other = { text: `${text} N1` }
+    const { next: from } = await found(builds({ text }, { isCancelled }))
+    const [whole, quick] = [
+      await found(builds(other, { isCancelled, from })),
+      await found(builds(other, { isCancelled, from, way: 'quick' })),
+    ]
+    const share = quick.next.dps / whole.next.dps
+    expect(share).toBeGreaterThan(0.98)
+    expect(share).toBeLessThan(1.01)
+    expect(quick.run).toMatchObject({
+      isUnfinished: true,
+      result: { rankings: {} },
+    })
+    const rest = await found(
+      builds(other, { isCancelled, from: quick.next, way: 'rest' })
+    )
+    expect(rest.next.dps).toBeGreaterThanOrEqual(quick.next.dps)
+    for (const { run } of [whole, rest]) {
+      expect(run).not.toHaveProperty('isUnfinished')
+      if (run.tab !== 'kqm') throw new Error('another tab’s run')
+      expect(Object.keys(run.result.rankings).length).toBeGreaterThan(0)
+    }
+  })
+
   it('Team optimize’s: what the ER calculator asks of the weapons found, and its team’s DPS', async () => {
     const builds = await tabs.team('calculator')({ text }, { isCancelled })
     if (!builds || !('nearest' in builds)) throw new Error('no builds')

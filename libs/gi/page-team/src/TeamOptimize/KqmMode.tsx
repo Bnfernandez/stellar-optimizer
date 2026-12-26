@@ -2549,10 +2549,14 @@ export function KqmResults({
   // (decided while rendering: decided in an effect, the note left for a frame and the results
   // jumped up and back)
   const [banner, setBanner] = useState<'improving' | 'final'>()
-  const [wasImproving, setWasImproving] = useState(false)
-  if (!!improving !== wasImproving) {
-    setWasImproving(!!improving)
-    setBanner(improving ? 'improving' : wasImproving ? 'final' : undefined)
+  const [preliminary, setPreliminary] = useState<KqmResult>()
+  if (improving && preliminary !== result) {
+    setPreliminary(result)
+    setBanner('improving')
+  } else if (!improving && preliminary) {
+    setPreliminary(undefined)
+    // (cancelled, a run may leave its preliminary builds)
+    setBanner(preliminary === result ? undefined : 'final')
   }
   useEffect(() => {
     if (banner !== 'final') return undefined

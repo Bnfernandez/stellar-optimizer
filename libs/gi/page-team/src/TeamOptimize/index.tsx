@@ -395,6 +395,8 @@ export default function TeamBuildWorkspace({
   )
   const kqm = useKqmRun(teamId)
   const kqmRunning = kqm.state.type === 'running'
+  // (it goes on from a found rotation's quick builds: another one can be picked meanwhile)
+  const kqmFinishing = kqm.state.type === 'running' && !!kqm.state.isFinishing
   // either run in progress: the settings stay as they are
   const running = state.type === 'running' || kqmRunning
   const { moveMembers, said } = useMoveMembers()
@@ -847,18 +849,27 @@ export default function TeamBuildWorkspace({
         rotation,
         saved,
         run: withBuilds ? rotation.run : undefined,
+        attackStates: attackStatesNow.current,
         adoptTeamRun: adopt,
       })
       if (!undo) return false
+      const { run } = rotation
+      const dps = formatRateFull(rotation.dps, 1)
       showUndoToast({
         message: withBuilds
           ? t('teamOpt.search.usedWithBuilds', 'Rotation and its builds in use')
           : t('teamOpt.search.usedAlone', 'Rotation in use'),
         detail: withBuilds
-          ? t('teamOpt.search.usedDps', {
-              defaultValue: '{{dps}} DPS, as the search listed it.',
-              dps: formatRateFull(rotation.dps, 1),
-            })
+          ? run?.tab === 'kqm' && run.isUnfinished
+            ? t('teamOpt.search.usedQuick', {
+                defaultValue:
+                  '{{dps}} DPS, as the search listed it. The tab now looks for better builds.',
+                dps,
+              })
+            : t('teamOpt.search.usedDps', {
+                defaultValue: '{{dps}} DPS, as the search listed it.',
+                dps,
+              })
           : t(
               'teamOpt.search.usedGenerate',
               'Generate builds to see its DPS with your settings as they are now.'
@@ -1481,7 +1492,7 @@ export default function TeamBuildWorkspace({
                     {...searchInput}
                     text={writtenRotation}
                     names={memberNames}
-                    disabled={running}
+                    disabled={running && !kqmFinishing}
                     onTiming={timingSetting.setTiming}
                     onUse={takeFound}
                     onWrite={writer.openRotation}
