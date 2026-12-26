@@ -871,7 +871,16 @@ function ComparePicture({
         >
           <Box sx={{ minWidth: 0 }}>{tabs}</Box>
           {options && base && (
-            <Box sx={{ flex: { xs: '1 1 100%', md: '0 1 360px' }, pt: 0.5 }}>
+            <Box
+              sx={{
+                flex: { xs: '1 1 100%', md: '0 1 490px' },
+                pt: 0.5,
+                '& .MuiInputBase-input': {
+                  fontSize: { md: 14 },
+                  textOverflow: 'ellipsis',
+                },
+              }}
+            >
               <BasePick
                 options={options}
                 value={base}

@@ -1,3 +1,4 @@
+import { Box } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useCallback, useMemo } from 'react'
 import { CardImageDialog } from './BuildCardButton'
@@ -95,16 +96,31 @@ export function VersionsPictureDialog({
       aspectRatio={KQM_CARD_RATIO}
       render={render}
       side={
-        <ShareStylePicker
-          layouts={VERSIONS_LAYOUT_IDS}
-          value={style}
-          hue={versionsCardHue(data)}
-          onChange={setStyle}
-          thumb={thumb}
-        />
+        <>
+          <ShareStylePicker
+            layouts={VERSIONS_LAYOUT_IDS}
+            value={style}
+            hue={versionsCardHue(data)}
+            dense={!!children}
+            onChange={setStyle}
+            thumb={thumb}
+          />
+          {children && (
+            // (scrolls in what height is left, so that the picture and the buttons stay in view)
+            <Box
+              sx={{
+                mt: 2,
+                display: 'flex',
+                flexDirection: 'column',
+                flex: { md: '1 1 0px' },
+                minHeight: { md: 190 },
+              }}
+            >
+              {children}
+            </Box>
+          )}
+        </>
       }
-    >
-      {children}
-    </CardImageDialog>
+    />
   )
 }

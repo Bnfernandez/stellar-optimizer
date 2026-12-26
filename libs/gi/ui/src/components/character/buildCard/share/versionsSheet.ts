@@ -6,12 +6,15 @@ import {
   setIcons,
   setsName,
   type VersionPictureMember,
+  type VersionPictureTeam,
   type VersionsPictureModel,
   weaponName,
 } from './model'
-import { drawFoot, drawPlate, drawTurnLines } from './parts'
+import { across, drawFoot, drawPlate, drawTurnLines } from './parts'
 
 const M = 28
+/** Between two tables beside each other */
+const GUTTER = 24
 const LEAD = 200
 const COL = 226
 const TURNS = 350
@@ -32,25 +35,42 @@ const SETS = { ...WEAPON, lines: 3 } as const
 
 const most = (s: VersionsPictureModel) =>
   Math.max(...s.teams.map((t) => t.members.length))
+const turnsWidth = (cols: number) => TURNS + (4 - cols) * 60
+const tableWidth = (s: VersionsPictureModel) =>
+  LEAD + most(s) * COL + turnsWidth(most(s))
+/** (a row is about this tall) */
+const ROW = 224
+const tables = (s: VersionsPictureModel) =>
+  across(s.teams.length, tableWidth(s) + GUTTER, ROW, 1)
 const versionsSheetWidth = (s: VersionsPictureModel) =>
-  2 * M + LEAD + most(s) * COL + TURNS + (4 - most(s)) * 60
+  2 * M + tables(s) * (tableWidth(s) + GUTTER) - GUTTER
+
+type Cell = (x: number, y: number, w: number, h: number, color: string) => void
+/** A team's row: its weapons' height and its sets', its rotation's, and what it takes in all */
+type Row = {
+  items: readonly [weapon: number, sets: number]
+  turns: number
+  gear: number
+  h: number
+}
 
 /**
  * A theorycrafting table: a row a team, a column a member, so the same member's gear is compared
- * down the sheet; each team's DPS before it, its rotation after it
+ * down the sheet; each team's DPS before it, its rotation after it. Many teams go on in a table
+ * beside it.
  */
 function drawVersionsSheet(k: ShareKit, s: VersionsPictureModel): number {
   const { p } = k
-  const W = versionsSheetWidth(s)
-  const w = W - 2 * M
+  const w = versionsSheetWidth(s) - 2 * M
+  const n = s.teams.length
   const cols = most(s)
+  const beside = tables(s)
+  const down = Math.ceil(n / beside)
   const cells: [number, number, number, number][] = []
-  const cell = (x: number, y: number, cw: number, h: number, color: string) => {
+  const cell: Cell = (x, y, cw, h, color) => {
     k.fill(x, y, cw, h, color)
     cells.push([x, y, cw, h])
   }
-  const turnsX = M + LEAD + cols * COL
-  const turnsW = W - M - turnsX
   let y = M
   cell(M, y, w, HEAD, p.head)
   k.block(s.title, M + 20, y + 6, w - 40, HEAD - 12, {
@@ -61,120 +81,17 @@ function drawVersionsSheet(k: ShareKit, s: VersionsPictureModel): number {
   })
   y += HEAD
 
-  for (const [i, team] of s.teams.entries()) {
-    // (its rotation on as many lines as it needs, the row as tall)
-    const lines = (x: number, top: number) => {
-      let used = 0
-      for (const r of team.rotations) {
-        if (!r.turns.length) continue
-        if (team.rotations.length > 1) {
-          k.text(r.label, x + turnsW / 2, top + used + 14, {
-            size: 14,
-            weight: 650,
-            align: 'center',
-            color: p.muted,
-          })
-          used += 22
-        }
-        used += drawTurnLines(k, r.turns, x + 14, top + used, turnsW - 28, 17)
-        used += 8
-      }
-      return Math.max(0, used - 8)
-    }
-    const need = k.measured(() => lines(0, 0))
-    const tallest = (
-      name: (m: VersionPictureMember) => string,
-      type: typeof WEAPON | typeof SETS
-    ) =>
-      Math.max(
-        ...team.members.map((m) => k.itemHeight(name(m), COL - 16, ITEM, type))
-      )
-    const items = [tallest(weaponName, WEAPON), tallest(setsName, SETS)]
-    const row = TOP + STAT + items[0] + items[1]
-    const h = Math.max(row, need + 24)
-    const extra = (h - row) / 3
-
-    // the team's place, DPS and rotation length
-    cell(M, y, LEAD, h, p.head)
-    const mid = M + LEAD / 2
-    const cy = y + h / 2
-    if (s.ranked)
-      k.text(`#${i + 1}`, mid, cy - 42, {
-        size: 19,
-        weight: 700,
-        align: 'center',
-        color: p.muted,
-      })
-    k.text(team.dps, mid, cy + 6, {
-      size: 38,
-      min: 24,
-      weight: 800,
-      tracking: -1,
-      align: 'center',
-      max: LEAD - 20,
+  const rows = s.teams.map((team) => measureRow(k, team, turnsWidth(cols)))
+  for (let i = 0; i < down; i++) {
+    const places = Array.from(
+      { length: beside },
+      (_, table) => table * down + i
+    ).filter((at) => at < n)
+    const h = Math.max(...places.map((at) => rows[at].h))
+    places.forEach((at, table) => {
+      const x = M + table * (tableWidth(s) + GUTTER)
+      drawRow(k, s, at, cols, { ...rows[at], h }, x, y, cell)
     })
-    k.text(
-      [pct(team.ratio), team.seconds].filter(Boolean).join('  ·  '),
-      mid,
-      cy + 38,
-      { size: 17, weight: 620, align: 'center', color: p.muted, max: LEAD - 16 }
-    )
-
-    // a column a member
-    for (let j = 0; j < cols; j++) {
-      const m = team.members[j]
-      const x = M + LEAD + j * COL
-      if (!m) {
-        cell(x, y, COL, h, p.panel)
-        continue
-      }
-      const light = k.tint(m.hue)
-      cell(x, y, COL, TOP, light)
-      k.fill(x, y, TOP, TOP, k.tint(m.hue, 'portrait'))
-      k.face(m.face, x, y, TOP, TOP)
-      const tx = x + TOP + 10
-      const tw = COL - TOP - 16
-      k.block(m.name, tx, y + 6, tw, 38, {
-        size: 17,
-        min: 13,
-        near: 16,
-        weight: 720,
-        lines: 2,
-      })
-      drawPlate(k, investment(m), m.constellation, tx, y + 48, 15)
-      k.text(m.share, x + COL - 10, k.middle(y + 59, 18), {
-        size: 18,
-        weight: 760,
-        align: 'right',
-      })
-      let cy2 = y + TOP
-      cell(x, cy2, COL, STAT + extra, light)
-      const label = { size: 14, weight: 550, color: p.muted } as const
-      const value = { size: 16, weight: 680 } as const
-      const at = k.middle(cy2 + (STAT + extra) / 2, 15)
-      if (m.field) {
-        const lw = k.text(s.labels.field, x + 12, at, label)
-        k.text(m.field, x + 12 + lw + 5, at, value)
-      }
-      if (m.er) {
-        const vw = k.text(m.er, x + COL - 10, at, { ...value, align: 'right' })
-        k.text(s.labels.er, x + COL - 15 - vw, at, { ...label, align: 'right' })
-      }
-      cy2 += STAT + extra
-      const [weaponH, setsH] = items.map((ih) => ih + extra)
-      cell(x, cy2, COL, weaponH, light)
-      k.item(weaponName(m), [m.weapon.icon], x + 8, cy2, COL - 16, weaponH, {
-        ...WEAPON,
-        tail: refinement(m),
-      })
-      cy2 += weaponH
-      cell(x, cy2, COL, setsH, light)
-      k.item(setsName(m), setIcons(m), x + 8, cy2, COL - 16, setsH, SETS)
-    }
-
-    // its rotation
-    cell(turnsX, y, turnsW, h, p.panel)
-    lines(turnsX, y + (h - need) / 2)
     y += h
   }
 
@@ -189,6 +106,149 @@ function drawVersionsSheet(k: ShareKit, s: VersionsPictureModel): number {
   y += 14
   y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w)
   return y + 18
+}
+
+/** A team's rotation on as many lines as it needs (the row is as tall); returns their height */
+function drawTurns(
+  k: ShareKit,
+  { rotations }: VersionPictureTeam,
+  x: number,
+  top: number,
+  w: number
+): number {
+  let used = 0
+  for (const r of rotations) {
+    if (!r.turns.length) continue
+    if (rotations.length > 1) {
+      k.text(r.label, x + w / 2, top + used + 14, {
+        size: 14,
+        weight: 650,
+        align: 'center',
+        color: k.p.muted,
+      })
+      used += 22
+    }
+    used += drawTurnLines(k, r.turns, x + 14, top + used, w - 28, 17)
+    used += 8
+  }
+  return Math.max(0, used - 8)
+}
+
+function measureRow(
+  k: ShareKit,
+  team: VersionPictureTeam,
+  turnsW: number
+): Row {
+  const turns = k.measured(() => drawTurns(k, team, 0, 0, turnsW))
+  const tallest = (
+    name: (m: VersionPictureMember) => string,
+    type: typeof WEAPON | typeof SETS
+  ) =>
+    Math.max(
+      ...team.members.map((m) => k.itemHeight(name(m), COL - 16, ITEM, type))
+    )
+  const items = [tallest(weaponName, WEAPON), tallest(setsName, SETS)] as const
+  const gear = TOP + STAT + items[0] + items[1]
+  return { items, turns, gear, h: Math.max(gear, turns + 24) }
+}
+
+function drawRow(
+  k: ShareKit,
+  s: VersionsPictureModel,
+  place: number,
+  cols: number,
+  { items, turns, gear, h }: Row,
+  left: number,
+  y: number,
+  cell: Cell
+) {
+  const { p } = k
+  const team = s.teams[place]
+  const extra = (h - gear) / 3
+
+  // the team's place, DPS and rotation length
+  cell(left, y, LEAD, h, p.head)
+  const mid = left + LEAD / 2
+  const cy = y + h / 2
+  if (s.ranked)
+    k.text(`#${place + 1}`, mid, cy - 42, {
+      size: 19,
+      weight: 700,
+      align: 'center',
+      color: p.muted,
+    })
+  k.text(team.dps, mid, cy + 6, {
+    size: 38,
+    min: 24,
+    weight: 800,
+    tracking: -1,
+    align: 'center',
+    max: LEAD - 20,
+  })
+  k.text(
+    [pct(team.ratio), team.seconds].filter(Boolean).join('  ·  '),
+    mid,
+    cy + 38,
+    { size: 17, weight: 620, align: 'center', color: p.muted, max: LEAD - 16 }
+  )
+
+  // a column a member
+  for (let j = 0; j < cols; j++) {
+    const m = team.members[j]
+    const x = left + LEAD + j * COL
+    if (!m) {
+      cell(x, y, COL, h, p.panel)
+      continue
+    }
+    const light = k.tint(m.hue)
+    cell(x, y, COL, TOP, light)
+    k.fill(x, y, TOP, TOP, k.tint(m.hue, 'portrait'))
+    k.face(m.face, x, y, TOP, TOP)
+    const tx = x + TOP + 10
+    const tw = COL - TOP - 16
+    k.block(m.name, tx, y + 6, tw, 38, {
+      size: 17,
+      min: 13,
+      near: 16,
+      weight: 720,
+      lines: 2,
+    })
+    drawPlate(k, investment(m), m.constellation, tx, y + 48, 15)
+    k.text(m.share, x + COL - 10, k.middle(y + 59, 18), {
+      size: 18,
+      weight: 760,
+      align: 'right',
+    })
+    let top = y + TOP
+    cell(x, top, COL, STAT + extra, light)
+    const label = { size: 14, weight: 550, color: p.muted } as const
+    const value = { size: 16, weight: 680 } as const
+    const at = k.middle(top + (STAT + extra) / 2, 15)
+    if (m.field) {
+      const lw = k.text(s.labels.field, x + 12, at, label)
+      k.text(m.field, x + 12 + lw + 5, at, value)
+    }
+    if (m.er) {
+      const vw = k.text(m.er, x + COL - 10, at, { ...value, align: 'right' })
+      k.text(s.labels.er, x + COL - 15 - vw, at, { ...label, align: 'right' })
+    }
+    top += STAT + extra
+    const [weaponH, setsH] = items.map((ih) => ih + extra)
+    cell(x, top, COL, weaponH, light)
+    k.item(weaponName(m), [m.weapon.icon], x + 8, top, COL - 16, weaponH, {
+      ...WEAPON,
+      tail: refinement(m),
+    })
+    top += weaponH
+    cell(x, top, COL, setsH, light)
+    k.item(setsName(m), setIcons(m), x + 8, top, COL - 16, setsH, SETS)
+  }
+
+  // its rotation
+  const turnsX = left + LEAD + cols * COL
+  const turnsW = turnsWidth(cols)
+  cell(turnsX, y, turnsW, h, p.panel)
+  drawTurns(k, team, turnsX, y + (h - turns) / 2, turnsW)
 }
 
 export const versionsSheetLayout: ShareLayout<VersionsPictureModel> = {

@@ -1,6 +1,6 @@
 import type { ShareKit, ShareLayout } from './kit'
 import { investment, pct, setIcons, type VersionsPictureModel } from './model'
-import { cellX, drawFoot, drawPlate, drawTitle } from './parts'
+import { across, cellX, drawFoot, drawPlate, drawTitle } from './parts'
 
 const M = 32
 const GAP = 16
@@ -8,7 +8,8 @@ const CELL = 600
 const ART = 216
 const BAND = 70
 
-const columns = (n: number) => (n <= 1 ? 1 : n <= 6 ? 2 : 3)
+const columns = (n: number) =>
+  across(n, CELL + GAP, ART + BAND + GAP, n <= 1 ? 1 : n <= 6 ? 2 : 3)
 const lineupWidth = (n: number) =>
   2 * M + columns(n) * CELL + (columns(n) - 1) * GAP + (n <= 1 ? 200 : 0)
 
@@ -86,7 +87,8 @@ function drawVersionsLineup(k: ShareKit, s: VersionsPictureModel): number {
 
 export const versionsLineupLayout: ShareLayout<VersionsPictureModel> = {
   art: 'all',
-  pixels: 3.8e6,
+  // (the smaller the art, the more a pixel of it weighs)
+  pixels: (s) => (s.teams.length > 16 ? 3e6 : 3.8e6),
   width: (s) => lineupWidth(s.teams.length),
   draw: drawVersionsLineup,
 }

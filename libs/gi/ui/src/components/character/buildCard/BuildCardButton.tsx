@@ -193,6 +193,7 @@ export function CardImageDialog({
   const [copied, setCopied] = useState(false)
   const touch = useMediaQuery('(pointer: coarse)')
   const [zoomed, setZoomed] = useState(false)
+  const zoom = touch || side ? () => setZoomed((z) => !z) : undefined
 
   const watermarkRef = useRef(watermark)
   watermarkRef.current = watermark
@@ -386,6 +387,10 @@ export function CardImageDialog({
       ),
     }[error.step]
 
+  const zoomLabel = zoomed
+    ? t('buildCard.zoomOut', 'Fit to screen')
+    : t('buildCard.zoomIn', 'Zoom in')
+
   return (
     <ModalWrapper
       open
@@ -405,6 +410,24 @@ export function CardImageDialog({
           >
             {title}
           </Typography>
+          {zoom && (
+            <Tooltip title={zoomLabel}>
+              <span>
+                <IconButton
+                  onClick={zoom}
+                  size="small"
+                  aria-label={zoomLabel}
+                  disabled={!canvas || (!!placeholder && !render)}
+                >
+                  {zoomed ? (
+                    <ZoomOutRoundedIcon fontSize="small" />
+                  ) : (
+                    <ZoomInRoundedIcon fontSize="small" />
+                  )}
+                </IconButton>
+              </span>
+            </Tooltip>
+          )}
           <IconButton
             onClick={onClose}
             size="small"
@@ -440,35 +463,8 @@ export function CardImageDialog({
                   zoomed={zoomed}
                   busy={busy}
                   framed={!!side}
-                  onZoom={
-                    touch || side ? () => setZoomed((z) => !z) : undefined
-                  }
+                  onZoom={zoom}
                 />
-                {(touch || side) && (
-                  <IconButton
-                    size="small"
-                    onClick={() => setZoomed((z) => !z)}
-                    aria-label={
-                      zoomed
-                        ? t('buildCard.zoomOut', 'Fit to screen')
-                        : t('buildCard.zoomIn', 'Zoom in')
-                    }
-                    sx={{
-                      position: 'absolute',
-                      right: 8,
-                      bottom: 8,
-                      color: '#fff',
-                      bgcolor: 'rgba(0, 0, 0, 0.55)',
-                      '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.7)' },
-                    }}
-                  >
-                    {zoomed ? (
-                      <ZoomOutRoundedIcon fontSize="small" />
-                    ) : (
-                      <ZoomInRoundedIcon fontSize="small" />
-                    )}
-                  </IconButton>
-                )}
                 {busy && (
                   <LinearProgress
                     sx={{
@@ -514,6 +510,8 @@ export function CardImageDialog({
                 pt: { xs: 0.5, md: 2 },
                 pb: { xs: 2 },
                 minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
                 borderLeft: { md: '1px solid' },
                 borderColor: { md: 'divider' },
               }}

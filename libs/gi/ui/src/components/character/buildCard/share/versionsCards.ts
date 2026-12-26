@@ -10,7 +10,14 @@ import {
   type VersionsPictureModel,
   weaponName,
 } from './model'
-import { cellX, drawFoot, drawPlate, drawRotations, drawTitle } from './parts'
+import {
+  across,
+  cellX,
+  drawFoot,
+  drawPlate,
+  drawRotations,
+  drawTitle,
+} from './parts'
 
 const M = 30
 const GAP = 18
@@ -37,11 +44,14 @@ type Items = readonly [weapon: number, sets: number]
 const bodyHeight = ([weapon, sets]: Items) =>
   HEAD + PORTRAIT + NAME + STATS + weapon + sets
 
-const columns = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : 3)
+/** (a card is about this tall with a rotation of a line or two) */
+const CARD = 520
+const columns = (n: number) =>
+  across(n, CELL + GAP, CARD + GAP, n <= 1 ? 1 : n <= 4 ? 2 : 3)
 const cardsWidth = (n: number) =>
   2 * M + columns(n) * CELL + (columns(n) - 1) * GAP + (n <= 1 ? 160 : 0)
 
-/** A card a team, two or three across: every member's gear and figures, and the rotation */
+/** A card a team, two or more across: every member's gear and figures, and the rotation */
 function drawVersionsCards(k: ShareKit, s: VersionsPictureModel): number {
   const n = s.teams.length
   const cols = columns(n)

@@ -3088,6 +3088,8 @@ function VersionsShare({
   )
 }
 
+const NARROW = '@container (max-width: 460px)'
+
 /** The teams on the picture (ticked) and their order: best first, or arranged by hand */
 function PictureTeams({
   rows,
@@ -3123,9 +3125,23 @@ function PictureTeams({
     onArrange(next)
   }
   return (
-    <Box sx={{ mt: 1.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Typography sx={type.label}>
+    <Box
+      sx={{
+        containerType: 'inline-size',
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+      }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <Typography sx={{ fontSize: 13, fontWeight: 650 }}>
           {t('teamOpt.versions.order', 'Order')}
         </Typography>
         <Segmented
@@ -3142,7 +3158,15 @@ function PictureTeams({
           ]}
         />
       </Box>
-      <Box sx={{ ...insetSx, mt: 1.25, overflow: 'hidden' }}>
+      <Box
+        sx={{
+          ...insetSx,
+          mt: 1,
+          minHeight: 0,
+          overflowX: 'hidden',
+          overflowY: 'auto',
+        }}
+      >
         {ids.map((id, i) => {
           const row = byId.get(id)
           if (!row) return null
@@ -3196,56 +3220,37 @@ function PictureTeams({
                     flex: 1,
                     minWidth: 0,
                     opacity: on ? 1 : 0.45,
+                    // (in a narrow column: the faces and the DPS over the name)
+                    [NARROW]: { flexWrap: 'wrap', rowGap: 0.25, py: 0.75 },
                   }}
                 >
                   <Box sx={{ display: 'flex', flexShrink: 0 }}>
                     {row.members.map((k) => (
                       <Box
                         key={k}
-                        sx={{
-                          ml: { xs: '-10px', sm: '-6px' },
-                          '&:first-of-type': { ml: 0 },
-                        }}
+                        sx={{ ml: '-6px', '&:first-of-type': { ml: 0 } }}
                       >
                         <MemberAvatar characterKey={k} size={24} />
                       </Box>
                     ))}
                   </Box>
-                  <Box
+                  <Typography
                     sx={{
-                      display: 'flex',
-                      flexDirection: { xs: 'column', sm: 'row' },
-                      alignItems: { xs: 'flex-start', sm: 'center' },
-                      gap: { xs: 0.25, sm: 1.25 },
+                      ...type.body,
                       flex: 1,
                       minWidth: 0,
-                      py: { xs: 0.75, sm: 0 },
+                      lineHeight: 1.3,
+                      overflowWrap: 'anywhere',
+                      [NARROW]: { order: 1, flex: '1 0 100%', fontSize: 13 },
                     }}
                   >
-                    <Typography
-                      sx={{
-                        ...type.body,
-                        flex: { sm: 1 },
-                        minWidth: 0,
-                        maxWidth: '100%',
-                        lineHeight: 1.3,
-                        overflow: 'hidden',
-                        overflowWrap: 'anywhere',
-                        display: { xs: '-webkit-box', sm: 'block' },
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        whiteSpace: { sm: 'nowrap' },
-                        textOverflow: { sm: 'ellipsis' },
-                      }}
-                    >
-                      {name}
-                    </Typography>
-                    <Typography sx={{ ...type.label, ...numSx }}>
-                      {row.value !== undefined
-                        ? formatRateFull(row.value, undefined)
-                        : '–'}
-                    </Typography>
-                  </Box>
+                    {name}
+                  </Typography>
+                  <Typography sx={{ ...type.label, ...numSx, ml: 'auto' }}>
+                    {row.value !== undefined
+                      ? formatRateFull(row.value, undefined)
+                      : '–'}
+                  </Typography>
                 </Box>
               </Box>
               {custom && (

@@ -14,6 +14,7 @@ type Drawn = { value: string; left: number; right: number; y: number }
 /** A canvas that writes down the text drawn on it, each letter about as wide as Inter's */
 function paper() {
   const drawn: Drawn[] = []
+  const filled: { w: number; h: number; color: string }[] = []
   let size = 10
   let hidden = false
   let empty = false
@@ -56,10 +57,13 @@ function paper() {
     roundRect: () => {},
     fill: () => {},
     stroke: () => {},
-    fillRect: () => {},
+    fillStyle: '',
+    fillRect: (_x: number, _y: number, w: number, h: number) => {
+      filled.push({ w, h, color: ctx.fillStyle })
+    },
     drawImage: () => {},
   }
-  return { drawn, ctx: ctx as unknown as CanvasRenderingContext2D }
+  return { drawn, filled, ctx: ctx as unknown as CanvasRenderingContext2D }
 }
 
 /** What a layout writes, and the picture's size */
@@ -67,12 +71,12 @@ function pictured<M>(layout: ShareLayout<M>, model: M) {
   const W = layout.width(model)
   const p = sharePalette('paper', '#4cc2f1')
   const measured = Math.ceil(layout.draw(shareKit(paper().ctx, p), model))
-  const { drawn, ctx } = paper()
+  const { drawn, filled, ctx } = paper()
   const H = Math.ceil(layout.draw(shareKit(ctx, p), model, measured))
   // (without spaces: a figure's digits are drawn one by one, a long name on several lines)
   const words = drawn.map((t) => t.value.replace(/ /g, '')).join('')
   const has = (value: string) => words.includes(value.replace(/ /g, ''))
-  return { W, H, measured, drawn, has }
+  return { W, H, measured, drawn, filled, has }
 }
 
 const image = { naturalWidth: 256, naturalHeight: 256 } as HTMLImageElement
@@ -270,10 +274,28 @@ describe.each(Object.entries(TEAM_LAYOUTS))('the %s layout', (id, layout) => {
   })
 })
 
+describe('the board layout', () => {
+  it('tells members of one element apart in the split', () => {
+    const { filled } = pictured(TEAM_LAYOUTS.board, teamOf(4))
+    const split = filled.filter((r) => r.h === 16 && r.w > 2)
+    expect(split).toHaveLength(4)
+    expect(new Set(split.map((r) => r.color)).size).toBe(4)
+  })
+
+  it('leaves a dash between two names at the end of its line', () => {
+    const { drawn, has } = pictured(TEAM_LAYOUTS.board, {
+      ...teamOf(4),
+      name: 'Mizuki - Odette - Anastasya | Lumine',
+    })
+    expect(has('Mizuki - Odette - Anastasya | Lumine')).toBe(true)
+    for (const { value } of drawn) expect(value).not.toMatch(/^[-|]/)
+  })
+})
+
 describe.each(
   Object.entries(VERSIONS_LAYOUTS)
 )('the %s layout of versions', (_id, layout) => {
-  it.each([1, 2, 3, 4, 5, 8, 12, 20])('has %i teams whole', (n) => {
+  it.each([1, 2, 3, 4, 5, 8, 12, 20, 70])('has %i teams whole', (n) => {
     for (const names of [LONG, GERMAN, CJK]) {
       const model = versionsOf(n, names)
       const picture = pictured(layout, model)
@@ -281,6 +303,12 @@ describe.each(
       const count = picture.drawn.filter((t) => t.value === '1,150,817')
       expect(count).toHaveLength(n)
     }
+  })
+
+  it.each([12, 16, 30, 70])('makes no strip of %i teams', (n) => {
+    const { W, H } = pictured(layout, versionsOf(n))
+    expect(W / H).toBeGreaterThan(0.45)
+    expect(W / H).toBeLessThan(2.4)
   })
 
   it('numbers the teams only when they are ranked', () => {

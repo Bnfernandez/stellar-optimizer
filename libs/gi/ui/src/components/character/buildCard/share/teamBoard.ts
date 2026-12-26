@@ -8,6 +8,7 @@ import {
   type TeamPictureModel,
   weaponName,
 } from './model'
+import { mix } from './palettes'
 import { drawFoot, drawRotations } from './parts'
 
 const M = 32
@@ -58,20 +59,31 @@ function drawBoard(k: ShareKit, s: TeamPictureModel): number {
       max: inner,
       min: 12,
     })
+  // (one element's second, third… member in another shade of it)
+  const inks = s.members.map((m, i) => {
+    const ink = k.ink(m.hue)
+    const before = s.members.slice(0, i).filter((o) => o.hue === m.hue).length
+    return [
+      ink,
+      mix(ink, p.panel, 0.5),
+      mix(ink, p.text, 0.5),
+      mix(ink, p.dark ? p.panel : p.text, 0.26),
+    ][before % 4]
+  })
   let bx = x
   k.ctx.save()
   k.path(x, barY, inner, 16, 8)
   k.ctx.clip()
-  for (const m of s.members) {
+  s.members.forEach((m, i) => {
     const bw = inner * m.share
-    k.fill(bx, barY, bw, 16, k.ink(m.hue))
+    k.fill(bx, barY, bw, 16, inks[i])
     k.fill(bx + bw - 1, barY, 2, 16, p.panel)
     bx += bw
-  }
+  })
   k.ctx.restore()
   s.members.forEach((m, i) => {
     const cy = barY + 32 + i * 34 + 17
-    k.round(x, cy - 6, 12, 12, 4, k.ink(m.hue))
+    k.round(x, cy - 6, 12, 12, 4, inks[i])
     k.text(m.name, x + 24, k.middle(cy, 18), {
       size: 18,
       weight: 620,

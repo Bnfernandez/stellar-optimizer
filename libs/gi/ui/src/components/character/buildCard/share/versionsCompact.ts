@@ -1,6 +1,6 @@
 import type { ShareKit, ShareLayout } from './kit'
 import { investment, pct, type VersionsPictureModel } from './model'
-import { drawFoot, drawPlate, drawTitle } from './parts'
+import { across, drawFoot, drawPlate, drawTitle } from './parts'
 
 const M = 28
 const GAP = 10
@@ -16,7 +16,8 @@ const LARGE = {
 }
 const SMALL = { w: 540, h: 84, face: 64, plate: 13, dps: 29, unit: 15, pct: 17 }
 
-const columns = (n: number) => (n <= 3 ? 1 : n <= 12 ? 2 : 3)
+const columns = (n: number) =>
+  across(n, SMALL.w + GAP, SMALL.h + GAP, n <= 3 ? 1 : 2)
 const sizes = (n: number) => (columns(n) === 1 ? LARGE : SMALL)
 const compactWidth = (n: number) =>
   2 * M + columns(n) * (sizes(n).w + GAP) - GAP
@@ -40,6 +41,8 @@ function drawVersionsCompact(k: ShareKit, s: VersionsPictureModel): number {
       k.text(`${i + 1}`, x + 26, k.middle(cy, 23), {
         size: 23,
         weight: 800,
+        min: 17,
+        max: 40,
         align: 'center',
         color: i ? p.muted : p.text,
       })

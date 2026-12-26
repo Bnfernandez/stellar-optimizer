@@ -236,6 +236,7 @@ export function ShareStylePicker<L extends TeamLayoutId | VersionsLayoutId>({
   layouts,
   value,
   hue,
+  dense = false,
   onChange,
   thumb,
 }: {
@@ -243,6 +244,8 @@ export function ShareStylePicker<L extends TeamLayoutId | VersionsLayoutId>({
   value: ShareStyle<L>
   /** the main damage dealer's element color */
   hue: string
+  /** smaller layouts, three across: there is more under them */
+  dense?: boolean
   onChange: (style: ShareStyle<L>) => void
   /** draws the picture in a layout, small */
   thumb: ((layout: L) => Promise<HTMLCanvasElement>) | undefined
@@ -261,7 +264,10 @@ export function ShareStylePicker<L extends TeamLayoutId | VersionsLayoutId>({
         onChange={(layout) => onChange({ ...value, layout })}
         sx={{
           display: { xs: 'flex', md: 'grid' },
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gridTemplateColumns: `repeat(${dense ? 3 : 2}, minmax(0, 1fr))`,
+          '@media (max-height: 880px)': {
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          },
           gap: 1,
           // (a strip to swipe on a phone; room for the rings on its edges)
           position: 'relative',

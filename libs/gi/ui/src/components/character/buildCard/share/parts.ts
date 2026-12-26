@@ -383,6 +383,20 @@ export function drawPlate(
   return w
 }
 
+/** What shape a picture of many cells keeps, width to height */
+const SHAPE = 1.2
+/**
+ * How many of `n` cells of `w` by `h` stand side by side: `least`, and more once those would make
+ * the picture a strip
+ */
+export function across(n: number, w: number, h: number, least: number) {
+  const off = (cols: number) =>
+    Math.abs(Math.log((cols * w) / (Math.ceil(n / cols) * h) / SHAPE))
+  let cols = least
+  while (cols < n && off(cols + 1) < off(cols)) cols++
+  return cols
+}
+
 /** How far in a grid's cell starts (`step`: a cell and its gap): a last row not full is centred */
 export const cellX = (i: number, n: number, cols: number, step: number) => {
   const inRow = Math.min(cols, n - Math.floor(i / cols) * cols)

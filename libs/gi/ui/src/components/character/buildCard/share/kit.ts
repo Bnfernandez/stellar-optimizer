@@ -38,15 +38,20 @@ const { Segmenter } = Intl as unknown as {
 const segmenter = Segmenter && new Segmenter(undefined, { granularity: 'word' })
 const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u
+/** Between names ("Furina - Xilonen"): at the end of a line, never the start of the next */
+const SEPARATOR = /^[-\u2013\u2014|/\u00b7\u2022]$/
 export function breakable(value: string): { text: string; space: boolean }[] {
-  return value.split(' ').flatMap((word, i) => {
-    if (!segmenter || !UNSPACED.test(word))
-      return [{ text: word, space: i > 0 }]
-    return [...segmenter.segment(word)].map((s, j) => ({
-      text: s.segment,
-      space: i > 0 && !j,
-    }))
+  const parts: { text: string; space: boolean }[] = []
+  value.split(' ').forEach((word, i) => {
+    if (i && SEPARATOR.test(word)) parts[parts.length - 1].text += ` ${word}`
+    else if (!segmenter || !UNSPACED.test(word))
+      parts.push({ text: word, space: i > 0 })
+    else
+      [...segmenter.segment(word)].forEach((s, j) => {
+        parts.push({ text: s.segment, space: i > 0 && !j })
+      })
   })
+  return parts
 }
 const joined = (parts: { text: string; space: boolean }[]) =>
   parts.map((p, i) => (p.space && i ? ' ' : '') + p.text).join('')
@@ -514,8 +519,8 @@ export type ShareKit = ReturnType<typeof shareKit>
 export type ShareLayout<M> = {
   /** the splash art it draws: the main damage dealer's, or every member's */
   art?: 'main' | 'all'
-  /** its pixels at most, when its art makes a heavy file (5 MB is what X takes) */
-  pixels?: number
+  /** its pixels at most, when its art makes a heavy file */
+  pixels?: (model: M) => number
   width: (model: M) => number
   /** `height`: the picture's, once it is known (none while it is measured) */
   draw: (k: ShareKit, model: M, height?: number) => number
