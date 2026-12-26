@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-27 00:11 +05:30 · pending · optimizers/rotation: a search tries what plays the same once, however it is written: a plunge's heights only for kits whose plunges differ by them (`plungesOf`), a Charged Attack not as "CA", "C" and "C1" (`distinctWords`). 16 % of the tries for a Gaming team had played what was played before, now 0.2 %. rotationEdits.test.ts
 - 2026-12-26 18:45 +05:30 · e8653745 · optimizers/kqm: a run can be told builds that are known already (`atLeast`): it ends with those or with better ones. With a full run's best few weapons and sets to choose from and no rankings (`kqmQuickRun`) one takes about a quarter of the time and ends 1.2 % below a full one on average (5 teams, 14 rotations). kqmQuickRun.test.ts, kqmRunClient.test.ts
 - 2026-12-26 16:25 +05:30 · eec4368d · optimizers/team: a run without a result says which artifacts its settings left out, by reason, and which change of them lets it go on (`TeamOptPoolCauses`, `withPoolChange`); slots with fewer pieces than members stop it before the search. What stops a run has a file of its own (`runFailures.ts`). poolCauses.test.ts, teamOptHand.test.ts
 - 2026-12-26 16:25 +05:30 · eec4368d · optimizers/team, optimizers/kqm: what a player has to change in the settings is a `TeamOptSettingsError`, from the workers too: the page told it as any crash. The ER calculator's say where they come from.
