@@ -345,6 +345,63 @@ describe('a Polestar Field in the rotation, on its members’ own pages', () => 
     expect(page.stateOf(inside).value).toBe('ss')
   })
 
+  it('has all of them inside it, on each one’s pages, whoever’s hits say so', () => {
+    const [[, sandrone], [, odette]] = FIELDS
+    const mitya = own('Mitya', 'a0StellarRadianceSc')
+    const inField = (count: number, said: BuffRef[]) =>
+      hits(count, [[POLE, 'on'], ...said.map((ref) => [ref, 'on'] as const)])
+    const { page } = setup(
+      {
+        // (each kit says its own; Mitya's is not among the buffs the play timed)
+        Sandrone: [inField(3, [sandrone]), hits(1)],
+        Odette: [inField(1, []), hits(4)],
+        Mitya: [inField(2, [mitya])],
+      },
+      [sandrone, odette, POLE],
+      ['Sandrone', 'Odette', 'Mitya', 'Venti']
+    )
+    for (const [ref, value] of [
+      [sandrone, 'on'],
+      [odette, 'sc'],
+      [mitya, 'on'],
+    ] as const) {
+      expect(page('Sandrone').stateOf(ref)).toEqual({
+        value,
+        automatic: { value, from: 'rotation', share: 3 / 4 },
+        byHand: false,
+        timed: true,
+      })
+      // (most of its hits land outside)
+      expect(page('Odette').stateOf(ref)).toMatchObject({
+        value: '',
+        automatic: { share: 4 / 5 },
+      })
+      // (without a hit of its own it goes by the team's)
+      expect(page('Venti').stateOf(ref).automatic.share).toBe(6 / 11)
+    }
+    expect(page('Sandrone').conditionals.Odette?.['Odette']).toEqual({
+      a0StellarRadiance: 'sc',
+    })
+  })
+
+  it('and none in a rotation without one: a member’s own switch counts', () => {
+    const [[, sandrone]] = FIELDS
+    const { page, set } = setup(
+      { Sandrone: [hits(3)] },
+      [own('Sandrone', 'a1Decoding')],
+      ['Sandrone', 'Mitya', 'Venti']
+    )
+    expect(page('Sandrone').stateOf(sandrone)).toMatchObject({
+      value: '',
+      timed: false,
+    })
+    set(sandrone, 'on')
+    expect(page('Sandrone').stateOf(sandrone)).toMatchObject({
+      value: 'on',
+      byHand: true,
+    })
+  })
+
   it('leaves the other states as most hits have them', () => {
     const decoding = own('Sandrone', 'a1Decoding')
     const page = pageOf(

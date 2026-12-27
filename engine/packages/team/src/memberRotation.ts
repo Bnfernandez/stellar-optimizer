@@ -7,6 +7,7 @@ import type {
 import { attackSegments } from './attackSegments'
 import type { BuffRef } from './members'
 import { buffRefKey, buffStateKey } from './members'
+import { insideStates, isFieldState } from './polestarField'
 
 /** What a member's hits meet in the saved rotation (`memberRotation`) */
 export interface MemberRotation {
@@ -18,18 +19,6 @@ export interface MemberRotation {
   /** Who is on the field for most of them (undefined: the team's default) */
   onField: CharacterKey | undefined
 }
-
-/**
- * Kits whose rotations saved up to v1.120 have only their Stellar hits say that they land in a
- * Polestar Field: the switch of their sheet, and what it is inside one
- */
-const HITS_INSIDE_FIELD: Partial<Record<CharacterKey, [string, string]>> = {
-  Odette: ['a0StellarRadiance', 'sc'],
-  Sandrone: ['a0StellarRadianceSc', 'on'],
-}
-const FIELD_STATES = ['oppInsidePole', 'polestarStacks'].map((cond) =>
-  buffStateKey({ owner: 'team', path: ['reaction', cond] })
-)
 
 const known = new WeakMap<
   object,
@@ -73,10 +62,17 @@ function readRotation(
   const refs = new Map<string, BuffRef>(
     rotationBuffs.map((ref) => [buffRefKey(ref), ref])
   )
-  const [cond, insideValue] =
-    (own?.length && HITS_INSIDE_FIELD[characterKey]) || []
-  const inside =
-    cond && buffStateKey({ owner: characterKey, path: [characterKey, cond] })
+  // (a Polestar Field is one for the team, where a kit's own hits alone say that it is inside: up to
+  // v1.120 only the Stellar ones of Sandrone and Odette)
+  const field = rotationBuffs.filter(isFieldState).map(buffStateKey)
+  const inside = field.length
+    ? insideStates(Object.keys(attacks) as CharacterKey[])
+    : []
+  for (const { owner, path } of inside) {
+    const key = buffRefKey({ owner, path })
+    timed.add(key)
+    if (!refs.has(key)) refs.set(key, { owner, path })
+  }
   const states = new Map<string, Map<string, number>>()
   const fields = new Map<CharacterKey, number>()
   for (const attack of rows) {
@@ -103,13 +99,11 @@ function readRotation(
         const state = buffStateKey(ref)
         if (!now.get(state)) now.set(state, value)
       }
-      if (
-        inside &&
-        insideValue &&
-        now.get(inside) === '' &&
-        FIELD_STATES.some((key) => now.get(key))
-      )
-        now.set(inside, insideValue)
+      if (field.some((key) => now.get(key)))
+        for (const { value, ...ref } of inside) {
+          const key = buffStateKey(ref)
+          if (!now.get(key)) now.set(key, value)
+        }
       for (const [key, value] of now) {
         let weights = states.get(key)
         if (!weights) states.set(key, (weights = new Map()))

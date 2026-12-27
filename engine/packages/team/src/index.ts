@@ -94,6 +94,12 @@ export {
 } from './objective'
 export { playedRotation } from './playedRotation'
 export {
+  insideStates,
+  isFieldState,
+  saysInside,
+  withStateSet,
+} from './polestarField'
+export {
   countedSwitches,
   isRotationBuff,
   withOwnStates,
