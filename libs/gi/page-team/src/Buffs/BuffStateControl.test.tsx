@@ -150,6 +150,10 @@ describe('the state of a buff the rotation times', () => {
     expect(text(ON, '', 0.57)).toBe('Off for 57% of hits')
     expect(text(ON, 'on', 0.832)).toBe('On for 83% of hits')
     expect(text(STACKS, '2', 0.4)).toBe('2 stacks for 40% of hits')
+    // (no number of stacks that half of them have: their average)
+    const average = timed('2', 0.2)
+    average.automatic.on = 0.7
+    expect(text(STACKS, average)).toBe('2 stacks on average')
     expect(text(ON, 'on', 0.998)).toBe('On')
     // (set by hand: for all of them)
     const byHand = { value: '', byHand: true, onPage: true as const }

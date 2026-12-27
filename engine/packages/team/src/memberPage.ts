@@ -49,7 +49,9 @@ export interface MemberPageState {
   automatic: {
     value: string
     from?: 'rotation' | 'rule' | 'enemyHp' | 'teamOpt' | 'field'
+    /** The part of the member's hits that have it so in the rotation, or `on` (`MemberRotation`) */
     share?: number
+    on?: number
   }
   /** Set by hand to something else */
   byHand: boolean
@@ -306,10 +308,15 @@ function playedPage(
       ),
     stateOf(ref) {
       if (isTimed(ref)) {
-        const { value = '', share } = timed.get(buffStateKey(ref)) ?? {}
+        const { value = '', share, on } = timed.get(buffStateKey(ref)) ?? {}
         return {
           value,
-          automatic: { value, from: 'rotation', ...(share && { share }) },
+          automatic: {
+            value,
+            from: 'rotation',
+            ...(share !== undefined && { share }),
+            ...(on !== undefined && { on }),
+          },
           byHand: false,
           timed: true,
         }

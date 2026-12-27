@@ -49,7 +49,7 @@ export function buffStateTip(
     case undefined:
       return t('buffState.noRotation', 'Off: no rotation says when it is on.')
   }
-  const { value, share = 1 } = automatic
+  const { value, share = 1, on } = automatic
   if (!value)
     return share > ALL_HITS
       ? t(
@@ -61,6 +61,12 @@ export function buffStateTip(
             'From the rotation: {{share}} of this character’s hits don’t have it.',
           share: percent(share),
         })
+  if (on)
+    return t('buffState.autoAverage', {
+      defaultValue:
+        'From the rotation: {{share}} of this character’s hits have it. The number changes from hit to hit: this is about the average.',
+      share: percent(on),
+    })
   return several
     ? t('buffState.autoState', {
         defaultValue:
@@ -124,10 +130,12 @@ export function BuffStateText({
               component="span"
               sx={{ fontWeight: 450, color: 'text.secondary' }}
             >
-              {t('buffState.share', {
-                defaultValue: 'for {{share}} of hits',
-                share: percent(share),
-              })}
+              {automatic.on
+                ? t('buffState.average', 'on average')
+                : t('buffState.share', {
+                    defaultValue: 'for {{share}} of hits',
+                    share: percent(share),
+                  })}
             </Box>
           </>
         )}

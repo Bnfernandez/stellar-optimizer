@@ -6,6 +6,8 @@ import type {
 } from '@genshin-optimizer/gi/db'
 import type { BuffRef, TeamOptMember } from './members'
 import { buffRefKey, buffStateKey } from './members'
+import type { Votes } from './votes'
+import { mostOf, vote } from './votes'
 
 /** A state set by hand, as the sheets read it */
 export interface StateByHand extends TeamOptBuffState {
@@ -54,6 +56,17 @@ export const INSIDE_FIELD: Partial<
   YaeMiko: ['lockStellarRadianceSc', 'on'],
 }
 
+/** Those whose team has something from their being inside (Danica's A1), so it counts on the team's hits */
+export const TEAM_BUFF_INSIDE: ReadonlySet<BuffRef['owner']> = new Set([
+  'Alyosha',
+  'Beidou',
+  'Danica',
+  'Diona',
+  'Odette',
+  'Qiqi',
+  'Valeriy',
+])
+
 /** `INSIDE_FIELD` of those of `characterKeys` that have it, with its state inside */
 export const insideStates = (
   characterKeys: readonly CharacterKey[]
@@ -62,6 +75,42 @@ export const insideStates = (
     const [cond, value] = INSIDE_FIELD[owner] ?? []
     return cond && value ? [{ owner, path: [owner, cond], value }] : []
   })
+
+/** A rotation's Polestar Field: its own states, and each character's that says it is inside */
+export interface RotationField {
+  own: readonly string[]
+  inside: readonly { ref: BuffRef; key: string; value: string }[]
+}
+export function rotationField(
+  rotationBuffs: readonly BuffRef[],
+  characterKeys: readonly CharacterKey[]
+): RotationField {
+  const own = rotationBuffs.filter(isFieldState).map(buffStateKey)
+  return {
+    own,
+    inside: own.length
+      ? insideStates(characterKeys).map(({ value, ...ref }) => ({
+          ref,
+          key: buffStateKey(ref),
+          value,
+        }))
+      : [],
+  }
+}
+/**
+ * Whether a hit of `attacker` is in the field, by the states it has: the field's own, or its
+ * attacker's, as a kit keeps its state up to date for its own hits alone (and up to v1.120 Sandrone
+ * and Odette had it on their Stellar ones only)
+ */
+export const isInField = (
+  { own, inside }: RotationField,
+  states: ReadonlyMap<string, string>,
+  attacker: CharacterKey
+) =>
+  own.some((key) => states.get(key)) ||
+  inside.some(
+    ({ ref, key, value }) => ref.owner === attacker && states.get(key) === value
+  )
 
 /** Whether a state has the characters in the field or out of it (undefined: it doesn't say) */
 export function saysInside(state: TeamOptBuffState): boolean | undefined {
@@ -142,24 +191,27 @@ export function fieldByHand(
   ].filter((state) => !own.has(buffRefKey(state)))
 }
 
-/** What a field has released for most of `characterKey`'s hits in one, else of the team's ('0': none) */
+/** What a field has released for `characterKey`'s hits in one (`mostOf`), else for the team's ('0': none) */
 export function releasedFor(
   attacks: TeamOpt['attacks'],
   characterKey: CharacterKey
 ) {
   const most = (list: readonly TeamOptAttack[] = []) => {
-    const weights = new Map<string, number>()
+    const votes: Votes = new Map()
     for (const { hits, states, limits } of list) {
       const value = states?.find(isReleased)?.value
-      if (!value) continue
-      const within = Math.min(hits, limits?.find(isReleased)?.hits ?? hits)
-      weights.set(value, (weights.get(value) ?? 0) + within)
+      if (value)
+        vote(
+          votes,
+          value,
+          Math.min(hits, limits?.find(isReleased)?.hits ?? hits)
+        )
     }
-    return [...weights].sort(([, a], [, b]) => b - a)[0]?.[0]
+    return mostOf(votes)
   }
   return (
-    most(attacks[characterKey]) ??
-    most(Object.values(attacks).flatMap((list) => list ?? [])) ??
+    most(attacks[characterKey]) ||
+    most(Object.values(attacks).flatMap((list) => list ?? [])) ||
     '0'
   )
 }
