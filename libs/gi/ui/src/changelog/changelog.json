@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.126.0",
+    "date": "2026-12-27",
+    "improved": [
+      "Team optimize is much faster, most of all when it chooses weapons too. It finds the same builds as before."
+    ]
+  },
+  {
     "version": "1.125.4",
     "date": "2026-12-27",
     "fixed": [
