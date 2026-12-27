@@ -13,6 +13,7 @@ import { versionsCompactLayout } from './versionsCompact'
 import { versionsLineupLayout } from './versionsLineup'
 import { versionsRankingLayout } from './versionsRanking'
 import { versionsSheetLayout } from './versionsSheet'
+import { versionsSimpleLayout } from './versionsSimple'
 
 export const TEAM_LAYOUTS: Record<
   TeamLayoutId,
@@ -32,6 +33,7 @@ export const VERSIONS_LAYOUTS: Record<
   ShareLayout<VersionsPictureModel>
 > = {
   cards: versionsCardsLayout,
+  simple: versionsSimpleLayout,
   sheet: versionsSheetLayout,
   ranking: versionsRankingLayout,
   lineup: versionsLineupLayout,

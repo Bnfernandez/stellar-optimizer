@@ -435,3 +435,16 @@ describe.each(
     expect(places(false)).toBe(0)
   })
 })
+
+describe('the simple layout of versions', () => {
+  it('is only the tables without a name, the rotations as text', () => {
+    const model = { ...versionsOf(2), title: '' }
+    const { drawn, has } = pictured(VERSIONS_LAYOUTS.simple, model)
+    expect(drawn[0].value).toBe(model.teams[0].dps)
+    for (const { text } of model.teams.flatMap(({ rotations }) =>
+      rotations.flatMap(({ turns }) => turns)
+    ))
+      expect(has(text), text).toBe(true)
+    expect(has('100%')).toBe(false)
+  })
+})

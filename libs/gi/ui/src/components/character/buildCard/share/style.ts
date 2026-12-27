@@ -15,6 +15,7 @@ export type TeamLayoutId = (typeof TEAM_LAYOUT_IDS)[number]
 /** Those of the picture comparing teams */
 export const VERSIONS_LAYOUT_IDS = [
   'cards',
+  'simple',
   'sheet',
   'ranking',
   'lineup',

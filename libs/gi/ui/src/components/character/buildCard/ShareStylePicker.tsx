@@ -70,6 +70,7 @@ const layoutNames = (
   lineup: t('sharePicture.layouts.lineup', 'Lineup'),
   compact: t('sharePicture.layouts.compact', 'Compact'),
   ranking: t('sharePicture.layouts.ranking', 'Ranking'),
+  simple: t('sharePicture.layouts.simple', 'Simple'),
 })
 
 const colorNames = (t: TFunction): Record<ShareColorId, string> => ({
