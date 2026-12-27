@@ -259,6 +259,41 @@ describe('the queue of a family’s searches', () => {
     expect(showUndoToast).not.toHaveBeenCalled()
   })
 
+  it('Stop in a search’s last builds keeps what it found, one team’s only that one’s', async () => {
+    const f = family()
+    start(
+      f,
+      [f.c1, f.c2, f.swapped].map((id) => ({ id, search }))
+    )
+    const first = await nextSearch(1)
+    // (nothing found yet: at once)
+    first.options.onView({ phase: 'firstBuilds' })
+    stopVersionJobs([f.c1])
+    expect(first.options.token.cancelled).toBe(true)
+    first.end()
+
+    const second = await nextSearch(2)
+    second.options.onView({ phase: 'finishing', began: Date.now(), dps: 1000 })
+    stopVersionJobs([f.c2])
+    expect(second.options.token).toEqual({ stopped: true, cancelled: false })
+    expect(work()).toMatchObject({
+      isStopping: false,
+      jobs: [{ id: f.c2 }, { id: f.swapped }],
+    })
+    second.end(found(f, f.c2, 'Mavuika Q'))
+
+    const third = await nextSearch(3)
+    expect(searchedFor(f.database, f.c2)).toBe('found')
+    third.options.onView({ phase: 'finishing', began: Date.now(), dps: 1000 })
+    stopVersionJobs([f.swapped])
+    expect(third.options.token).toEqual({ stopped: true, cancelled: false })
+    expect(work().isStopping).toBe(true)
+    third.end(found(f, f.swapped, 'Mavuika Q E'))
+    await isIdle()
+    expect(cancelKqmRun).toHaveBeenCalledTimes(1)
+    expect(searchedFor(f.database, f.swapped)).toBe('found')
+  })
+
   it('Stop during the run after the last search: that is all, nothing is tried with the others', async () => {
     const f = family()
     start(f, [
