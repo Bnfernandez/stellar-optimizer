@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.125.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.2) (2026-12-27)
+
+### Improved
+
+- Share pictures name Stygian Onslaught in a small note, like the other settings.
+- Share pictures leave out the player skill, and the swap back to the first character at the end of a rotation.
+
 ## [v1.125.1](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.1) (2026-12-27)
 
 ### Fixed

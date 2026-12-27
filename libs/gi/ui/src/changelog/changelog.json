@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.125.2",
+    "date": "2026-12-27",
+    "improved": [
+      "Share pictures name Stygian Onslaught in a small note, like the other settings.",
+      "Share pictures leave out the player skill, and the swap back to the first character at the end of a rotation."
+    ]
+  },
+  {
     "version": "1.125.1",
     "date": "2026-12-27",
     "fixed": [
