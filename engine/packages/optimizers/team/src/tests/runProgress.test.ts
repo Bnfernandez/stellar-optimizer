@@ -201,36 +201,48 @@ describe('a run’s progress within its steps', () => {
 
 describe('the best team so far', () => {
   type Gear = { weaponIds: Record<string, string> }
-  /** A run whose team is worth `total`; `unmet`: with a minimum missed; `time`: its rotation's */
-  function runWith(
-    teams: { total: number; unmet?: boolean; rules?: false; time?: number }[],
-    equipped = 400
-  ) {
+  /** `unmet`: a minimum missed; `time`: its rotation's; `played`: false while only told */
+  type Team = {
+    total: number
+    unmet?: boolean
+    rules?: false
+    time?: number
+    played?: boolean
+  }
+  /** What a run shows once its team is the one at `i` */
+  function runOf(teams: Team[], equipped = 400) {
     const worn = { builds: {}, weaponIds: { HuTao: 'worn' } }
     const state = { builds: {}, weaponIds: {} as Record<string, string> }
     const teamOf = (s: Gear) =>
       s === worn
         ? { total: equipped, unmet: true }
-        : teams[Number(s.weaponIds['HuTao'])]
+        : (teams[Number(s.weaponIds['HuTao'])] as Team)
+    const evaluateIn = (s: Gear) => ({
+      total: teamOf(s).total,
+      members: {},
+      attacks: {},
+      unmet: teamOf(s).unmet ? { HuTao: [0] } : {},
+    })
     const best = createBestSoFar({
       state,
       worn,
       order: [{ characterKey: 'HuTao' }],
       artsIn: () => [],
       keepsSetRules: () => teamOf(state).rules ?? true,
-      evaluateIn: (s: Gear) => ({
-        total: teamOf(s).total,
-        members: {},
-        attacks: {},
-        unmet: teamOf(s).unmet ? { HuTao: [0] } : {},
-      }),
+      evaluateIn,
+      playedIn: (s: Gear) =>
+        teamOf(s).played === false ? undefined : evaluateIn(s),
       shownIn: (_: Gear, ranked: TeamOptEvaluation) => ranked,
       timeIn: (s: Gear) => teamOf(s).time ?? 20,
     } as unknown as Parameters<typeof createBestSoFar>[0])
-    return teams.map((_, i) => {
+    return (i: number) => {
       state.weaponIds = { HuTao: `${i}` }
       return best()
-    })
+    }
+  }
+  const runWith = (teams: Team[], equipped?: number) => {
+    const at = runOf(teams, equipped)
+    return teams.map((_, i) => at(i))
   }
 
   it('never falls, and leaves out teams below a minimum or outside their set rules', () => {
@@ -243,6 +255,14 @@ describe('the best team so far', () => {
         { total: 620 },
       ]).map((best) => best?.total)
     ).toEqual([undefined, 500, 500, 500, 620])
+  })
+
+  it('counts a team once it was played with its own builds', () => {
+    const teams: Team[] = [{ total: 500 }, { total: 700, played: false }]
+    const at = runOf(teams)
+    expect([at(0)?.total, at(1)?.total]).toEqual([500, 500])
+    teams[1].played = true
+    expect(at(1)?.total).toBe(700)
   })
 
   it('gains over the equipped team’s damage per second, whatever that team misses', () => {

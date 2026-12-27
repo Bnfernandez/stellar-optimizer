@@ -81,7 +81,7 @@ export function createTeamAuction(
     teamOpt,
   }: Pick<OptimizeTeamRequest, 'database' | 'teamOpt'> & {
     isCancelled: NonNullable<OptimizeTeamRequest['isCancelled']>
-    /** Given each better team as it is found */
+    /** Given each better team as it is found, and as it is played with its own builds */
     onBest?: (s: TeamState) => void
     onStep?: OnTurn
   }
@@ -114,7 +114,10 @@ export function createTeamAuction(
     if (!own) return undefined
     const replayed = { state, total: own.total, unmet: unmetIn(own) }
     replays.push(replayed)
-    if (isBetterReplayed(replayed, bestReplayed)) bestReplayed = replayed
+    if (isBetterReplayed(replayed, bestReplayed)) {
+      bestReplayed = replayed
+      onBest?.(state)
+    }
     return replayed
   }
   const playOf = (s: TeamState, builds = s.builds) =>

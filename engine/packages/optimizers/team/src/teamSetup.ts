@@ -302,8 +302,8 @@ export function createTeamSetup({
     return baseTime && time && time !== baseTime ? baseTime / time : 1
   }
   /** The length of the rotation `s` plays (seconds) */
-  const timeIn = (s: TeamState) =>
-    playIn(weaponsIn(s))?.rotationTime ?? teamOpt.rotationTime
+  const timeIn = (s: TeamState, ctx: TeamGearContext = context) =>
+    playIn(weaponsIn(s), ctx)?.rotationTime ?? teamOpt.rotationTime
   const withStates = new WeakMap<TeamOpt['attacks'], TeamOpt['attacks']>()
   /** The attacks played with these weapons (the same object for the same play) */
   const attacksIn = (
@@ -487,19 +487,26 @@ export function createTeamSetup({
     })?.minimums?.(fixedArtsIn(s, characterKey), characterKey)
   // (a state is evaluated once: several steps ask for the same one)
   const evaluations = new Map<string, ReturnType<typeof evaluateInRaw>>()
+  const evaluationKey = (s: TeamState, ctx: TeamGearContext) =>
+    JSON.stringify([s.builds, s.weaponIds, playKeyIn(weaponsIn(s), ctx)])
   /** `s`'s damage, its stat-driven effects with `ctx`'s builds (the round's) */
   const evaluateIn = (s: TeamState, ctx: TeamGearContext = context) => {
-    const key = () =>
-      JSON.stringify([s.builds, s.weaponIds, playKeyIn(weaponsIn(s), ctx)])
-    const known = key()
+    const known = evaluationKey(s, ctx)
     if (evaluations.has(known)) return evaluations.get(known)
     const result = evaluateInRaw(s, false, ctx)
     // (its play's key once played: the same as other builds' that play the same)
-    evaluations.set(key(), result)
+    evaluations.set(evaluationKey(s, ctx), result)
     return result
   }
   /** `s`'s damage with its own builds' stat-driven effects, as its replay counts it */
   const settledIn = (s: TeamState) => evaluateIn(s, s)
+  /** `settledIn`, where that takes no new play (none: these builds were not played yet) */
+  const playedIn = (s: TeamState) => {
+    const own = evaluationKey(s, s)
+    return evaluations.has(own) || own === evaluationKey(s, context)
+      ? settledIn(s)
+      : undefined
+  }
   const evaluateInRaw = (
     s: TeamState,
     shown = false,
@@ -743,6 +750,7 @@ export function createTeamSetup({
     minimumsWith,
     optConfigs,
     order,
+    playedIn,
     playedWith,
     playKeyIn,
     problemIn,

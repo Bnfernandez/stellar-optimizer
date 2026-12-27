@@ -2,7 +2,6 @@ import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { TeamOptStatus } from './runSolver'
 import type { TeamOptStage, TeamOptStep, TeamOptTurn } from './solveTypes'
 import type { TeamSetup } from './teamSetup'
-import type { TeamState } from './teamState'
 
 export type OnTurn = ((turn: TeamOptTurn) => void | Promise<void>) | undefined
 
@@ -134,12 +133,17 @@ export function createLiveProgress(startTime: number, startRoom = START_ROOM) {
   }
 }
 
-/** The run's best team so far, as its result would show it (none meets every requirement: none) */
+/**
+ * The run's best team so far, as its result would show it (none meets every requirement: none). A
+ * team whose builds change the rotation counts once it was played with them: what another play
+ * tells of it can be more than the run ends with.
+ */
 export function createBestSoFar({
   artsIn,
   evaluateIn,
   keepsSetRules,
   order,
+  playedIn,
   shownIn,
   state,
   timeIn,
@@ -150,13 +154,15 @@ export function createBestSoFar({
   | 'evaluateIn'
   | 'keepsSetRules'
   | 'order'
+  | 'playedIn'
   | 'shownIn'
   | 'state'
   | 'timeIn'
   | 'worn'
 >) {
   /** Damage per second (over a rotation of no set length: its damage) */
-  const rateIn = (s: TeamState, total: number) => total / (timeIn(s) || 1)
+  const rateOf = (total: number, time: number | undefined) =>
+    total / (time || 1)
   let equipped: number | undefined
   let seen = ''
   let most = Number.NEGATIVE_INFINITY
@@ -164,14 +170,14 @@ export function createBestSoFar({
   return () => {
     if (equipped === undefined) {
       const before = evaluateIn(worn)
-      equipped = before ? rateIn(worn, shownIn(worn, before).total) : 0
+      equipped = before ? rateOf(shownIn(worn, before).total, timeIn(worn)) : 0
     }
     const key = JSON.stringify([state.builds, state.weaponIds])
     if (key === seen) return best
+    const now = playedIn(state)
+    if (!now) return best
     seen = key
-    const now = evaluateIn(state)
     if (
-      !now ||
       now.total <= most ||
       order.some(
         ({ characterKey }) =>
@@ -181,11 +187,12 @@ export function createBestSoFar({
     )
       return best
     most = now.total
-    const { total } = shownIn(state, now)
+    const { total } = shownIn(state, now, state)
+    const rotationTime = timeIn(state, state)
     best = {
       total,
-      rotationTime: timeIn(state),
-      gain: equipped > 0 ? rateIn(state, total) / equipped - 1 : 0,
+      rotationTime,
+      gain: equipped > 0 ? rateOf(total, rotationTime) / equipped - 1 : 0,
     }
     return best
   }

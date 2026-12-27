@@ -299,6 +299,39 @@ it('uses each candidate’s own play and leaves a scored starting build alone', 
   expect(result?.after).toEqual(replay?.after)
 })
 
+it('shows no more damage on the way than it ends with', async () => {
+  const { request, add } = setup([['Fischl', 'SkywardHarp']])
+  for (const slot of allArtifactSlotKeys) add(slot, { critDMG_: 14 }, 'Fischl')
+  // (the best flower in the rotation as it is, with half the hits in its own)
+  const told = add('flower', { critDMG_: 38.9 })
+  const better = add('flower', { critDMG_: 21 })
+  const attack = initTeamOptAttack(['normal', '0'], 1)
+  const rotation: NonNullable<OptimizeTeamRequest['rotationForWeapons']> = (
+    _,
+    state
+  ) => ({
+    attacks: {
+      Fischl: [
+        { ...attack, hits: state?.builds.Fischl?.flower === told ? 1 : 2 },
+      ],
+    },
+  })
+  rotation.playKey = (_, state) => JSON.stringify(state?.builds.Fischl)
+  const shown = new Set<number>()
+  const result = await optimizeTeam({
+    ...request,
+    teamOpt: { ...initTeamOpt(), attacks: { Fischl: [attack] } },
+    rotationForWeapons: rotation,
+    skipRankings: true,
+    onStep: ({ best }) => {
+      if (best) shown.add(best.total)
+    },
+  })
+  expect(result?.builds.Fischl?.flower).toBe(better)
+  expect(shown.size).toBeGreaterThan(1)
+  expect(Math.max(...shown)).toBeCloseTo(result!.after.total, 6)
+})
+
 it('takes successive free improvements and respects exclusions', async () => {
   const { request, database, add, config } = setup([['Fischl', 'SkywardHarp']])
   for (const slot of allArtifactSlotKeys) add(slot, { def: 23 }, 'Fischl')
