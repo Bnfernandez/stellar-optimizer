@@ -4,6 +4,22 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.121.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.121.0) (2026-12-27)
+
+### New
+
+- Team variants in KQM Theorycrafting find their rotations for you: a new variant gets its best rotation, first rotation and builds with nothing to write. Search again for one variant, several or all of them; Undo puts the old rotations back.
+
+### Improved
+
+- Team variants has a clearer panel: what each variant changes, its place, its DPS beside the best one's and its rotation, with search, filters and sorting.
+- Combinations: pick members, constellations and signature weapons in one window, and see the teams they make before you create them.
+- Share picture of team variants: pick which teams are on it and in what order.
+
+### Fixed
+
+- A variant run from the list no longer turns out of date when you open its page.
+
 ## [v1.120.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.120.0) (2026-12-27)
 
 ### New

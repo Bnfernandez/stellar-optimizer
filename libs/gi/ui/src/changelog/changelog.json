@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.121.0",
+    "date": "2026-12-27",
+    "new": [
+      "Team variants in KQM Theorycrafting find their rotations for you: a new variant gets its best rotation, first rotation and builds with nothing to write. Search again for one variant, several or all of them; Undo puts the old rotations back."
+    ],
+    "improved": [
+      "Team variants has a clearer panel: what each variant changes, its place, its DPS beside the best one's and its rotation, with search, filters and sorting.",
+      "Combinations: pick members, constellations and signature weapons in one window, and see the teams they make before you create them.",
+      "Share picture of team variants: pick which teams are on it and in what order."
+    ],
+    "fixed": [
+      "A variant run from the list no longer turns out of date when you open its page."
+    ]
+  },
+  {
     "version": "1.120.2",
     "date": "2026-12-27"
   },
