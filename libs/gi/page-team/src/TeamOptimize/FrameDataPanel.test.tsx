@@ -255,3 +255,36 @@ describe('Frame inspector', () => {
     expect(document.body.textContent).toContain('W1 waits for 60 frames')
   })
 })
+
+describe('Particle travel time', () => {
+  // (the page behind an open popover is hidden from roles)
+  const chip = () => screen.getByText('Particles')
+  const panel = (initial?: FrameData) => {
+    render(wrap(<Inspector initial={initial} />))
+    fireEvent.click(chip())
+  }
+
+  it('sets it for everyone, or one member, and goes back to the default', () => {
+    panel()
+    expect(chip().textContent).toBe('Particles100 f')
+    change('Particles · Everyone', 77)
+    expect(chip().textContent).toBe('Particles77 f')
+    expect(input('Particles · Yelan').value).toBe('77')
+    change('Particles · Yelan', 90)
+    expect(chip().textContent).toBe('Particles77–90 f')
+    expect(input('Particles · Everyone').value).toBe('')
+    fireEvent.click(screen.getByText('Reset to default'))
+    expect(chip().textContent).toBe('Particles100 f')
+    expect(input('Particles · Yelan').value).toBe('100')
+  })
+
+  it('is no edited action, and resetting a character’s actions keeps it', () => {
+    panel({
+      Anastasya: { particles: { travel: 70 }, normal1: { frames: 51 } },
+    })
+    expect(screen.queryByText(/Reset unavailable edit/)).toBeNull()
+    fireEvent.click(screen.getByText('Reset this character'))
+    expect(screen.queryByText('Reset this character')).toBeNull()
+    expect(input('Particles · Anastasya').value).toBe('70')
+  })
+})

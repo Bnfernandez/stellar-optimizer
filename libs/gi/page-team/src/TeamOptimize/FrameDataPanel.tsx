@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 import { CharacterFrames } from './CharacterFrames'
 import { caption, line } from './FrameLayout'
 import { FrameSteps } from './FrameSteps'
+import { ParticleTimeChip } from './ParticleTimeChip'
 import { SwapTimeChip } from './RotationSettingChip'
 import { focusSx, hairline, quickSx, Segmented, tokens, type } from './ui'
 
@@ -149,16 +150,31 @@ export function FrameDataPanel({
         <Box
           sx={{
             ...line,
+            display: { xs: 'contents', sm: 'flex' },
             flex: { md: 1 },
             justifyContent: 'flex-end',
             gap: 1.5,
           }}
         >
-          <SwapTimeChip timing={timing} setTiming={setTiming} compact />
+          <Box
+            sx={{
+              ...line,
+              order: { xs: 2, sm: 0 },
+              width: { xs: '100%', sm: 'auto' },
+              gap: { xs: 1, sm: 1.5 },
+            }}
+          >
+            <SwapTimeChip timing={timing} setTiming={setTiming} compact />
+            <ParticleTimeChip
+              members={members}
+              frameData={frameData}
+              setFrameData={setFrameData}
+            />
+          </Box>
           <IconButton
             aria-label={t('teamOpt.editor.close', 'Close')}
             onClick={onClose}
-            sx={{ ...quickSx, ...focusSx }}
+            sx={{ ...quickSx, ...focusSx, order: { xs: 1, sm: 0 } }}
           >
             <CloseIcon />
           </IconButton>

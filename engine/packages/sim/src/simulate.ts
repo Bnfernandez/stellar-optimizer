@@ -21,6 +21,7 @@ import type {
   RotationReactions,
   SimulationResult,
 } from './simulationTypes'
+import { particleTravel } from './simulationTypes'
 import { likeliest, type PickOutcome } from './skillResets'
 import type {
   HitElement,
@@ -317,6 +318,7 @@ function simulateWith(
       (a) =>
         !!a.shard || (!!a.otherwise && hasShard(a.otherwise as typeof actions))
     )
+  const travel = particleTravel(frameData)
   const core = createSimCore(timeline, snapshots, {
     calculate,
     constellations,
@@ -328,6 +330,7 @@ function simulateWith(
     ),
     members,
     normalStrings,
+    particleTravel: travel,
     random,
     sacrificial,
     sacrificialRandom,
@@ -519,6 +522,7 @@ function simulateWith(
     frames: end - start,
     start,
     rotationStarts: bounds.slice(keptFrom, keptTo),
+    ...(travel && { particleTravel: travel }),
     rotationFrames: bounds.slice(1, rotations + 1).map((b, i) => b - bounds[i]),
     buffWindows: windows,
     countedBuffs,

@@ -68,6 +68,7 @@ export {
   PARTICLE_MARKED,
   particleDelay,
   particlesMarked,
+  resonanceDelay,
 } from './particleSources'
 export type { InputMoment, PlayerSkill } from './playerSkill'
 export {
@@ -111,10 +112,15 @@ export type {
   ActionFrameEdit,
   FrameData,
   FrameKind,
+  ParticleTravel,
   RotationReactions,
   SimulationResult,
 } from './simulationTypes'
-export { actionFrameKey } from './simulationTypes'
+export {
+  actionFrameKey,
+  PARTICLE_ROW,
+  particleTravel,
+} from './simulationTypes'
 export type { RotationTemplate } from './templates'
 export {
   mainPart,

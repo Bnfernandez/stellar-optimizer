@@ -66,6 +66,8 @@ export interface SimulationResult {
    * ends at `start + frames`. See `lastRotation`.
    */
   rotationStarts?: number[]
+  /** How long the members' particles travel, where a player set it (`FrameData`) */
+  particleTravel?: ParticleTravel
   /** Every played rotation's length, frames: the first from a fresh start, nothing waited for */
   rotationFrames?: number[]
   buffWindows: SimBuffWindow[]
@@ -226,7 +228,10 @@ export interface ActionFrameEdit {
   frames?: number
   framesInto?: Partial<Record<FrameKind, number>>
   hitDelay?: number
-  /** Flight time from release for direct projectiles with a known travel time. */
+  /**
+   * Flight time from release for direct projectiles with a known travel time; in a member's
+   * `PARTICLE_ROW`, its particles' from the hit that makes them.
+   */
   travel?: number
   /** Normal string pauses by swing and damage instance (zero-based). */
   hitlag?: Record<string, number>
@@ -235,6 +240,21 @@ export interface ActionFrameEdit {
 export type FrameData = Partial<
   Record<CharacterKey, Record<string, ActionFrameEdit>>
 >
+
+/** The row of a member's frame data that is no action's: how long the particles it makes travel */
+export const PARTICLE_ROW = 'particles'
+
+/** Frames from the hit that makes a member's particles to their arrival, where a player set them */
+export type ParticleTravel = Partial<Record<CharacterKey, number>>
+
+/** The members' set particle times in their frame data (undefined: none is set) */
+export function particleTravel(data: FrameData): ParticleTravel | undefined {
+  const set = Object.entries(data).flatMap(([member, rows]) => {
+    const frames = rows?.[PARTICLE_ROW]?.travel
+    return frames === undefined ? [] : [[member, frames]]
+  })
+  return set.length ? Object.fromEntries(set) : undefined
+}
 
 /**
  * The frame-data key of an action: skill / skillHold / burst / normal1…normal6 / charged / …, and

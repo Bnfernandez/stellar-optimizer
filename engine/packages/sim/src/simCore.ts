@@ -35,6 +35,7 @@ export function createSimCore(
     manualShards,
     members,
     normalStrings,
+    particleTravel,
     random,
     sacrificial,
     sacrificialRandom,
@@ -50,6 +51,7 @@ export function createSimCore(
     kits: NonNullable<SimulationRequest['kits']>
     members: SimulationRequest['members']
     normalStrings: SimulationRequest['normalStrings']
+    particleTravel: ContextSources['particleTravel']
     random: NonNullable<SimulationRequest['random']>
     sacrificial: NonNullable<SimulationRequest['sacrificial']>
     sacrificialRandom: SimulationRequest['sacrificialRandom']
@@ -266,6 +268,7 @@ export function createSimCore(
     kits,
     members,
     normalStrings,
+    particleTravel,
     random,
     swapFrames,
     target,

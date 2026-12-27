@@ -584,7 +584,8 @@ export function FramesInput({
   unit = 'f',
   tip,
 }: {
-  value: number
+  /** Undefined: several, not the same */
+  value: number | undefined
   defaultValue: number
   min: number
   max?: number
@@ -598,7 +599,7 @@ export function FramesInput({
 }) {
   const { t } = useTranslation('page_team')
   const [draft, setDraft] = useState<string | undefined>(undefined)
-  const edited = value !== defaultValue
+  const edited = value !== undefined && value !== defaultValue
   const commit = () => {
     if (draft === undefined) return
     const n = Math.round(Number(draft))
@@ -608,7 +609,8 @@ export function FramesInput({
   }
   const input = (
     <InputBase
-      value={draft ?? String(value)}
+      value={draft ?? String(value ?? '')}
+      placeholder="–"
       onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -620,8 +622,9 @@ export function FramesInput({
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault()
           setDraft(undefined)
+          const from = value ?? defaultValue
           onChange(
-            Math.min(max, Math.max(min, value + (e.key === 'ArrowUp' ? 1 : -1)))
+            Math.min(max, Math.max(min, from + (e.key === 'ArrowUp' ? 1 : -1)))
           )
         }
       }}
@@ -688,10 +691,14 @@ export function FramesInput({
     <Tooltip
       arrow
       placement="left"
-      title={t('teamOpt.timing.inSeconds', {
-        defaultValue: '{{seconds}} s',
-        seconds: seconds(value),
-      })}
+      title={
+        value === undefined
+          ? ''
+          : t('teamOpt.timing.inSeconds', {
+              defaultValue: '{{seconds}} s',
+              seconds: seconds(value),
+            })
+      }
     >
       {input}
     </Tooltip>

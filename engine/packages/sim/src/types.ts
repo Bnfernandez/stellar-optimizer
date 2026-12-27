@@ -338,6 +338,9 @@ export interface SimContext extends StaminaContext {
   readonly target: { radius: number; distance: number; maxHp?: number }
   /** A swap's frames (gcsim's swap delay) */
   readonly swapFrames: number
+  /** How long the particles a member's hit makes travel, frames */
+  particleDelay(maker: CharacterKey): number
+  resonanceDelay(trigger: CharacterKey): number
   /**
    * The enemy's current absorbable aura, in Pyro > Hydro > Electro > Cryo priority. With `player`
    * (an absorb whose area covers the player, gcsim's AbsorbCheck), each element in turn from the
