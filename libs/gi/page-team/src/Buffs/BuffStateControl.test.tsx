@@ -12,8 +12,15 @@ import { BuffStateControl } from './BuffStateControl'
 vi.mock('react-i18next', async (original) => ({
   ...(await original<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, text?: string | { defaultValue?: string }) =>
-      (typeof text === 'string' ? text : text?.defaultValue) ?? key,
+    t: (
+      key: string,
+      text?: string | ({ defaultValue?: string } & Record<string, unknown>)
+    ) =>
+      typeof text === 'string'
+        ? text
+        : (text?.defaultValue?.replace(/{{(\w+)}}/g, (_, name) =>
+            String(text[name])
+          ) ?? key),
   }),
 }))
 afterEach(cleanup)
@@ -107,17 +114,24 @@ describe('the row of a buff', () => {
 })
 
 describe('the state of a buff the rotation times', () => {
-  const timed = (value: string) =>
+  const timed = (value: string, share = 1) =>
     state({
       value,
-      automatic: { value, from: 'rotation', share: 1 },
+      automatic: { value, from: 'rotation', share },
       timed: true,
     })
-  const text = (options: BuffOption[], value: string) => {
+  const text = (
+    options: BuffOption[],
+    of: string | MemberPageState,
+    share?: number
+  ) => {
     cleanup()
     const { container } = render(
       <ThemeProvider theme={theme}>
-        <BuffStateText options={options} state={timed(value)} />
+        <BuffStateText
+          options={options}
+          state={typeof of === 'string' ? timed(of, share) : of}
+        />
       </ThemeProvider>
     )
     expect(container.querySelector('input, button')).toBeNull()
@@ -130,5 +144,15 @@ describe('the state of a buff the rotation times', () => {
     expect(text(STACKS, '2')).toBe('2 stacks')
     // (a count the sheet does not list)
     expect(text(STACKS, '52')).toBe('52')
+  })
+
+  it('says for how many of the hits, where not for all', () => {
+    expect(text(ON, '', 0.57)).toBe('Off for 57% of hits')
+    expect(text(ON, 'on', 0.832)).toBe('On for 83% of hits')
+    expect(text(STACKS, '2', 0.4)).toBe('2 stacks for 40% of hits')
+    expect(text(ON, 'on', 0.998)).toBe('On')
+    // (set by hand: for all of them)
+    const byHand = { value: '', byHand: true, onPage: true as const }
+    expect(text(ON, { ...timed('on', 0.83), ...byHand })).toBe('Off')
   })
 })

@@ -23,7 +23,6 @@ import {
   teamPageNamespaces,
 } from '@genshin-optimizer/gi/i18n'
 import {
-  BuffsByHandContext,
   type ChartData,
   DataContext,
   type dataContextObj,
@@ -70,8 +69,6 @@ provideMemberPages({ memberPage, followAssumedRotation })
 /** `/teams/:teamId/optimize`: Team Optimize (no character key is lowercase) */
 const TEAM_OPT_PATH = 'optimize'
 const KQM_PATH = 'kqm'
-/** `/teams/:teamId/:characterKey/optimize`: a member's own */
-const OPTIMIZE_TAB = 'optimize'
 
 export default function PageTeam() {
   const { teamId } = useParams<{ teamId?: string }>()
@@ -212,22 +209,11 @@ function Page({
       }
     }, [teamId, team, teamCharId, teamChar, loadoutDatum])
 
-  // (the team's own page: as its first member's Optimize tab, which its switches are for)
+  // (the team's own page: as its first member's pages, which its switches are for)
   const pageCharId =
     teamCharId ??
     (isTeamBuild ? '' : (loadoutData.find((datum) => datum)?.teamCharId ?? ''))
-  const pageKey = characterKey ?? database.teamChars.get(pageCharId)?.key
-  const onOptimize = tab === OPTIMIZE_TAB
-  const teamData = useTeamDataNoContext(
-    teamId,
-    pageCharId,
-    0,
-    undefined,
-    undefined,
-    (onOptimize || !teamCharId) &&
-      !!pageKey &&
-      !!team.buffsByHand?.[pageKey]?.length
-  )
+  const teamData = useTeamDataNoContext(teamId, pageCharId)
   const { target: charUIData } =
     (characterKey && teamData?.[characterKey]) ?? {}
   const assuming = useAssumedRotation(
@@ -266,9 +252,7 @@ function Page({
         ) : dataContextValue && !assuming ? (
           <TeamCharacterContext.Provider value={teamCharacterContextValue}>
             <DataContext.Provider value={dataContextValue}>
-              <BuffsByHandContext.Provider value={onOptimize}>
-                <InnerContent tab={tab} />
-              </BuffsByHandContext.Provider>
+              <InnerContent tab={tab} />
             </DataContext.Provider>
           </TeamCharacterContext.Provider>
         ) : (

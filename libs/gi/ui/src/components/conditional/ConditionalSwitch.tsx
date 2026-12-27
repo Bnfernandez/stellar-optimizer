@@ -51,7 +51,7 @@ const fieldSx = (on: boolean) => (theme: Theme) => {
 export function ConditionalSwitch({
   name,
   options,
-  state: { value: saved, differs },
+  state: { value: saved, note },
   onChange,
 }: {
   name: ReactNode
@@ -86,7 +86,7 @@ export function ConditionalSwitch({
           onChange={(on) => set(on ? options[0].value : '')}
         />
       )}
-      {differs && value === saved && (
+      {note && value === saved && (
         <Box
           sx={{
             px: 0.5,
@@ -96,7 +96,7 @@ export function ConditionalSwitch({
             color: 'text.secondary',
           }}
         >
-          {differs}
+          {note}
         </Box>
       )}
     </Box>
