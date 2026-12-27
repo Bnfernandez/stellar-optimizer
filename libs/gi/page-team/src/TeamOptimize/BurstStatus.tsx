@@ -16,9 +16,21 @@ import { ease, prefersReducedMotion, reducedMotion } from './motion'
 import { cutSx } from './RotationSearchRows'
 import { Clock } from './RotationSearchStatus'
 import { numSx, tokens, type } from './ui'
-import type { BurstsEnded, useBurstScenarios } from './useBurstScenarios'
+import type {
+  BurstsEnded,
+  BurstsRun,
+  useBurstScenarios,
+} from './useBurstScenarios'
 
 type Progress = ReturnType<typeof useBurstScenarios>['progress']
+
+/** How many ways are ticked to be compared */
+export const selectedText = (t: TFunction, count: number): string =>
+  t('teamOpt.bursts.selectedCount', {
+    defaultValue_one: '{{count}} way selected',
+    defaultValue_other: '{{count}} ways selected',
+    count,
+  })
 
 /** What a comparison is doing, or what it did */
 export function burstStatusText(
@@ -28,7 +40,8 @@ export function burstStatusText(
     now,
     ended,
     compared,
-    open,
+    isYoursFound,
+    selected = 0,
     isInSingles,
     names,
   }: {
@@ -36,11 +49,13 @@ export function burstStatusText(
     /** The plans builds are being found for */
     now: readonly BurstPlan[]
     ended?: BurstsEnded
-    /** Plans that have builds */
-    compared: number
-    /** Plans to compare, before any were */
-    open?: number
-    /** Some change of one Burst has no builds yet */
+    /** Ways that have builds, beside the rotation as it is; undefined: nothing was compared yet */
+    compared?: number
+    /** The rotation as it is has builds */
+    isYoursFound?: boolean
+    /** Ways ticked to be compared */
+    selected?: number
+    /** Some of what it goes for has no builds yet */
     isInSingles?: boolean
     names: readonly RotationMember[]
   }
@@ -60,17 +75,21 @@ export function burstStatusText(
       plan: now.map((plan) => planText(t, plan, names)).join(' · '),
     })
   }
-  if (open !== undefined)
-    return t('teamOpt.bursts.openCount', {
-      defaultValue_one: '{{count}} way to compare',
-      defaultValue_other: '{{count}} ways to compare',
-      count: open,
-    })
-  const count = t('teamOpt.bursts.comparedCount', {
-    defaultValue_one: '{{count}} way compared',
-    defaultValue_other: '{{count}} ways compared',
-    count: compared,
-  })
+  if (selected) return selectedText(t, selected)
+  if (compared === undefined)
+    return t(
+      'teamOpt.bursts.tickWays',
+      'Tick the ways to compare, or compare them all'
+    )
+  const count = compared
+    ? t('teamOpt.bursts.comparedCount', {
+        defaultValue_one: '{{count}} way compared',
+        defaultValue_other: '{{count}} ways compared',
+        count: compared,
+      })
+    : isYoursFound &&
+      t('teamOpt.bursts.yoursFound', 'Builds found for your rotation')
+  if (!count) return t('teamOpt.bursts.stoppedEarly', 'Stopped')
   return ended === 'stopped'
     ? `${count} · ${t('teamOpt.search.stopped', 'stopped')}`
     : count
@@ -83,9 +102,9 @@ export interface BurstsBegan {
   open: number
 }
 
-/** The builds a comparison may find: each change of one Burst, then the best few combinations */
-export const openPlans = ({ singles, found, left }: Progress) =>
-  singles - found + Math.min(MOST_COMBINATIONS, left)
+/** The builds a comparison may find: those it goes for, then the best few combinations */
+export const openPlans = ({ ways, found, left }: Progress) =>
+  ways - found + Math.min(MOST_COMBINATIONS, left)
 
 /** How far it is, and how far it will be with the `going` builds being found (0 to 1) */
 export function burstShare(
@@ -171,6 +190,32 @@ function PlansNow({
   )
 }
 
+/** A button of the line */
+function LineButton({
+  label,
+  onClick,
+}: {
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <Button
+      size="small"
+      color="inherit"
+      onClick={onClick}
+      sx={{
+        flexShrink: 0,
+        fontSize: 12.5,
+        whiteSpace: 'nowrap',
+        color: 'text.secondary',
+        '&:hover': { color: 'text.primary' },
+      }}
+    >
+      {label}
+    </Button>
+  )
+}
+
 /** A comparison's line: what it does, how far it is, how long it took, and what can be done now */
 export function BurstStatus({
   run,
@@ -179,49 +224,73 @@ export function BurstStatus({
   ended,
   progress,
   compared,
+  isYoursFound,
+  selected,
   names,
   isWide,
   action,
+  onClear,
 }: {
-  run?: { start: number; end?: number }
+  run?: BurstsRun
   running: boolean
   now: readonly BurstPlan[]
   ended?: BurstsEnded
   progress: Progress
-  /** The plans that have builds, all of them */
+  /** The ways that have builds, all of them, beside the rotation as it is */
   compared: number
+  /** …and whether that has any */
+  isYoursFound: boolean
+  /** Ways ticked to be compared */
+  selected: number
   names: readonly RotationMember[]
   isWide: boolean
   /** At its end: stop, go on */
   action?: { label: string; onClick: () => void }
+  /** Takes every tick out */
+  onClear: () => void
 }) {
   const { t } = useTranslation('page_team')
-  const began = useRef<BurstsBegan>()
-  if (run && began.current?.start !== run.start)
+  const began = useRef<BurstsBegan & Pick<BurstsRun, 'isAll' | 'asked'>>()
+  if (
+    run &&
+    (began.current?.start !== run.start || began.current.asked !== run.asked)
+  ) {
+    const { start, isAll, asked } = run
+    const before = began.current
+    const has = progress.found + progress.combined
+    // (more was asked for since: what it found until then still counts)
+    const goesOn = before?.start === start && before.isAll === isAll
+    const known = goesOn ? before.known : has
     began.current = {
-      start: run.start,
-      known: progress.found + progress.combined,
-      open: openPlans(progress),
+      start,
+      isAll,
+      asked,
+      known,
+      open: has - known + openPlans(progress),
     }
-  // (the rotation's own builds alone compare nothing)
-  const isNew = !run && compared < 2
+  }
+  const isNew = !run && !compared
+  const isSelecting = !running && selected > 0
   const going = Math.max(1, now.length)
   const { done, share, next } = burstShare(
     progress,
     began.current ?? { start: 0, known: 0, open: 1 },
     going
   )
-  const isOpen = progress.found < progress.singles
-  const isInSingles = running && isOpen
+  const isInSingles = running && progress.found < progress.ways
   const text = burstStatusText(t, {
     running,
     now,
     ended,
-    compared,
+    compared: isNew ? undefined : compared,
+    isYoursFound,
+    selected,
     names,
     isInSingles,
-    ...(isNew && { open: progress.singles }),
   })
+  // (the rotation as it is counts for none of them)
+  const total = progress.ways - 1
+  const count = progress.found - 1
   const hasFaces = running && !!now.length && now.every((plan) => plan.key)
   return (
     <Box>
@@ -251,7 +320,7 @@ export function BurstStatus({
               [reducedMotion]: { animation: 'none' },
             }}
           />
-        ) : isNew ? null : isOpen ? (
+        ) : isNew || isSelecting ? null : ended === 'stopped' ? (
           <PauseCircleOutlineRoundedIcon
             sx={{ fontSize: 16, color: 'text.secondary' }}
           />
@@ -273,7 +342,7 @@ export function BurstStatus({
             lineHeight: 1.35,
             // (what it does changes every few seconds: never a second line)
             whiteSpace: 'nowrap',
-            ...(isNew && { color: 'text.secondary' }),
+            ...(isNew && !isSelecting && { color: 'text.secondary' }),
           }}
         >
           <Box
@@ -305,33 +374,24 @@ export function BurstStatus({
             whiteSpace: 'nowrap',
           }}
         >
-          {isInSingles && progress.found > 0 && (
+          {isInSingles && count > 0 && (
             <span>
               {t('teamOpt.bursts.nOf', {
                 defaultValue: '{{n}} of {{total}}',
-                n: progress.found,
-                total: progress.singles,
+                n: count,
+                total,
               })}
             </span>
           )}
-          {run && <Clock run={run} running={running} />}
+          {run && !isSelecting && <Clock run={run} running={running} />}
         </Box>
-        {action && (
-          <Button
-            size="small"
-            color="inherit"
-            onClick={action.onClick}
-            sx={{
-              flexShrink: 0,
-              fontSize: 12.5,
-              whiteSpace: 'nowrap',
-              color: 'text.secondary',
-              '&:hover': { color: 'text.primary' },
-            }}
-          >
-            {action.label}
-          </Button>
+        {isSelecting && (
+          <LineButton
+            label={t('teamOpt.bursts.clearTicks', 'Clear')}
+            onClick={onClear}
+          />
         )}
+        {action && <LineButton {...action} />}
       </Box>
       <Box sx={{ mt: 0.5, height: 3 }}>
         {run && (

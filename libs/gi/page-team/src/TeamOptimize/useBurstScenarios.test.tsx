@@ -174,6 +174,17 @@ type View = ReturnType<typeof open>['result']
 
 const found = () => world.finds.map((f) => f.key)
 const known = ({ current }: View) => current.known.map((k) => k.plan.key)
+const selected = ({ current }: View) => current.selected.map((p) => p.key)
+const waiting = ({ current }: View) => current.waiting.map((p) => p.key)
+/** Ticks cells one after the other, as clicks do */
+function tick(
+  view: View,
+  ...ticks: [k: 'Furina' | 'Bennett', cadence: number][]
+) {
+  for (const own of ticks) act(() => view.current.tick(...own))
+}
+const compare = (view: View) => act(() => view.current.compare())
+const compareAll = (view: View) => act(() => view.current.compareAll())
 const ended = (view: View) =>
   waitFor(() => expect(view.current.running).toBe(false))
 /** Ends the builds under way, and waits for the next ones */
@@ -192,13 +203,13 @@ describe('useBurstScenarios', () => {
       running: false,
       compared: false,
       plan: { key: '' },
-      progress: { singles: 7, found: 0 },
+      progress: { ways: 7, found: 0 },
     })
   })
 
   it('compares every way, and ends at the best with builds to use', async () => {
     const { result } = open()
-    act(() => result.current.compare())
+    compareAll(result)
     expect(result.current.running).toBe(true)
     await ended(result)
     expect(found()[0]).toBe('')
@@ -227,53 +238,18 @@ describe('useBurstScenarios', () => {
     })
   })
 
-  it('finds builds for a pick alone only when asked, then for every pick', async () => {
-    const { result } = open()
-    act(() => result.current.pick({ choices: { Bennett: { cadence: 3 } } }))
-    expect(result.current.plan.key).toBe('Bennett:3')
-    await act(async () => undefined)
-    expect(found()).toEqual([])
-    act(() => result.current.find(result.current.plan))
-    await ended(result)
-    expect(found()).toEqual(['', 'Bennett:3'])
-    // (once there is something to compare it with, a pick gets its builds at once)
-    act(() =>
-      result.current.pick({
-        choices: { Bennett: { cadence: 3 }, Furina: { cadence: 0 } },
-      })
-    )
-    await ended(result)
-    expect(found()[2]).toBe('Furina:0 Bennett:3')
-    expect(result.current.builtOf(result.current.plan)?.shown?.dps).toBe(805)
-    expect(result.current.ended).toBeUndefined()
-  })
-
-  it('takes what is picked next while it compares', async () => {
-    world.held = true
-    const { result } = open()
-    act(() => result.current.compare())
-    await waitFor(() => expect(found()).toEqual(['']))
-    await endFind()
-    act(() => result.current.pick({ choices: { Bennett: { cadence: 0 } } }))
-    expect(found()).not.toContain('Bennett:0')
-    await endFind()
-    expect(found()[2]).toBe('Bennett:0')
-    // (and goes on with the others)
-    await endFind()
-    expect(result.current.running).toBe(true)
-  })
-
   it('finds builds for three ways at once where there are threads for them', async () => {
     setThreads(16)
     world.held = true
     const { result } = open()
-    act(() => result.current.compare())
+    compareAll(result)
     // (its own alone: the others begin at them)
     await waitFor(() => expect(found()).toEqual(['']))
     await act(async () => world.finds[0].end())
     await waitFor(() => expect(found()).toHaveLength(4))
     expect(result.current.now.map((plan) => plan.key)).toEqual(found().slice(1))
-    act(() => result.current.pick({ choices: { Bennett: { cadence: 0 } } }))
+    tick(result, ['Bennett', 0])
+    compare(result)
     expect(found()).toHaveLength(4)
     await act(async () => world.finds[2].end())
     await waitFor(() => expect(found()).toHaveLength(5))
@@ -290,7 +266,7 @@ describe('useBurstScenarios', () => {
   it('keeps what it has when stopped, and goes on with the rest', async () => {
     world.held = true
     const { result } = open()
-    act(() => result.current.compare())
+    compareAll(result)
     await waitFor(() => expect(found()).toEqual(['']))
     await endFind()
     await endFind()
@@ -304,18 +280,19 @@ describe('useBurstScenarios', () => {
     const before = found().slice(0, 2)
     world.held = false
     world.finds = []
-    act(() => result.current.compare())
+    compareAll(result)
     await ended(result)
     expect(result.current.ended).toBe('done')
     expect(found()).not.toContain(before[0])
     expect(found()).not.toContain(before[1])
-    expect(result.current.progress).toMatchObject({ found: 7, singles: 7 })
+    expect(result.current.progress).toMatchObject({ found: 7, ways: 7 })
+    expect(result.current.rest.singles).toBe(0)
   })
 
   it('stops when it closes, and has what was found when it opens again', async () => {
     world.held = true
     const { result, unmount, again } = open()
-    act(() => result.current.compare())
+    compareAll(result)
     await waitFor(() => expect(found()).toEqual(['']))
     await endFind()
     await endFind()
@@ -328,7 +305,7 @@ describe('useBurstScenarios', () => {
 
   it('compares anew once a setting changes', async () => {
     const { result, rerender, database, teamId } = open()
-    act(() => result.current.compare())
+    compareAll(result)
     await ended(result)
     expect(known(result).length).toBeGreaterThan(6)
     act(() =>
@@ -345,29 +322,6 @@ describe('useBurstScenarios', () => {
       ended: undefined,
       plan: { key: '' },
     })
-  })
-
-  it('compares a member’s ways again with something else in its Burst’s place', async () => {
-    const { result } = open()
-    act(() => result.current.compare())
-    await ended(result)
-    world.finds = []
-    act(() => result.current.setInstead('Furina', 'N2'))
-    await ended(result)
-    // (those that leave its Burst out: every rotation is as it was)
-    expect(result.current.board.rows[0].cells.map((c) => c.plan?.key)).toEqual([
-      '',
-      'Furina:2/N2',
-      'Furina:3/N2',
-      'Furina:0/N2',
-    ])
-    expect(
-      result.current.board.rows[0].cells.every(
-        (c) => result.current.builtOf(c.plan!)?.shown
-      )
-    ).toBe(true)
-    expect(world.finds.length).toBeGreaterThan(2)
-    expect(found()).not.toContain('')
   })
 
   it('has the last run’s builds for the rotation, and what each way needs with them', async () => {
@@ -391,8 +345,216 @@ describe('useBurstScenarios', () => {
     expect(found()).toEqual([])
     // (they are the tab’s already: nothing to use)
     expect(result.current.usedOf(result.current.known[0])).toBeUndefined()
-    act(() => result.current.compare())
+    compareAll(result)
     await ended(result)
     expect(found()).not.toContain('')
+  })
+})
+
+describe('useBurstScenarios: the ways ticked', () => {
+  it('get builds once they are asked for, and no others do', async () => {
+    const { result } = open()
+    tick(result, ['Bennett', 3])
+    expect(result.current).toMatchObject({
+      plan: { key: 'Bennett:3' },
+      isPicked: true,
+      isSelecting: true,
+    })
+    await act(async () => undefined)
+    expect(found()).toEqual([])
+    compare(result)
+    expect(result.current.ticks).toEqual({})
+    expect(selected(result)).toEqual([])
+    expect(result.current).toMatchObject({
+      running: true,
+      isSelecting: false,
+      progress: { ways: 2, left: 0 },
+    })
+    await ended(result)
+    // (the rotation as it is too: what it is compared with)
+    expect(found()).toEqual(['', 'Bennett:3'])
+    expect(result.current).toMatchObject({
+      ended: 'done',
+      plan: { key: 'Bennett:3' },
+      progress: { ways: 2, found: 2 },
+      rest: { singles: 5 },
+    })
+
+    // (the next tick is one of its own, and only looked at)
+    tick(result, ['Furina', 0])
+    await act(async () => undefined)
+    expect(result.current.plan.key).toBe('Furina:0')
+    expect(found()).toHaveLength(2)
+    compare(result)
+    await ended(result)
+    expect(found().slice(2)).toEqual(['Furina:0'])
+    expect(result.current.builtOf(result.current.plan)?.shown?.dps).toBe(900)
+  })
+
+  it('are used together, one way per combination, and the best is shown at the end', async () => {
+    const { result } = open()
+    tick(result, ['Furina', 3], ['Furina', 2], ['Bennett', 2])
+    expect(result.current.plan.key).toBe('Furina:2 Bennett:2')
+    expect(selected(result)).toEqual([
+      'Furina:3 Bennett:2',
+      'Furina:2 Bennett:2',
+    ])
+    // (…and with Bennett’s as it is now)
+    tick(result, ['Bennett', 1])
+    expect(selected(result)).toEqual([
+      'Furina:3',
+      'Furina:2',
+      'Furina:3 Bennett:2',
+      'Furina:2 Bennett:2',
+    ])
+    tick(result, ['Bennett', 2])
+    compare(result)
+    await ended(result)
+    expect(found()).toEqual(['', 'Furina:3', 'Furina:2'])
+    expect(result.current).toMatchObject({
+      isPicked: false,
+      plan: { key: 'Furina:2' },
+    })
+  })
+
+  it('show what they came to when they have builds already', async () => {
+    const { result } = open()
+    compareAll(result)
+    await ended(result)
+    const { length } = found()
+    tick(result, ['Bennett', 2])
+    expect(result.current).toMatchObject({
+      plan: { key: 'Bennett:2' },
+      isSelecting: false,
+    })
+    // (…together with another they may have none)
+    tick(result, ['Furina', 0])
+    expect(selected(result)).toEqual(['Furina:0 Bennett:2'])
+    act(() => result.current.pick(result.current.known[1].plan))
+    expect(result.current).toMatchObject({ isSelecting: false, isPicked: true })
+    expect(selected(result)).toHaveLength(1)
+    compare(result)
+    await ended(result)
+    expect(found().slice(length)).toEqual(['Furina:0 Bennett:2'])
+    // (picking one of the list takes out ticks with nothing left to compare)
+    tick(result, ['Bennett', 2])
+    act(() => result.current.pick(result.current.known[0].plan))
+    expect(result.current.ticks).toEqual({})
+  })
+
+  it('can be left out one by one, before and while they are compared', async () => {
+    world.held = true
+    const { result } = open()
+    tick(result, ['Furina', 2], ['Furina', 3], ['Furina', 0])
+    const [every2nd, every3rd, never] = result.current.selected
+    act(() => result.current.leaveOut(never))
+    expect(selected(result)).toEqual(['Furina:2', 'Furina:3'])
+    expect(result.current.plan.key).toBe('Furina:3')
+    compare(result)
+    await waitFor(() => expect(found()).toEqual(['']))
+    await endFind()
+    expect(found()[1]).toBe('Furina:2')
+    expect(waiting(result)).toEqual(['Furina:2', 'Furina:3'])
+    act(() => result.current.leaveOut(every2nd))
+    expect(world.finds[1].isCancelled()).toBe(true)
+    await act(async () => world.finds[1].end())
+    await waitFor(() => expect(found()[2]).toBe('Furina:3'))
+    act(() => result.current.leaveOut(every3rd))
+    await act(async () => world.finds[2].end())
+    await ended(result)
+    expect(known(result)).toEqual([''])
+    expect(waiting(result)).toEqual([])
+    // (without the last of them there are no ticks)
+    tick(result, ['Bennett', 2])
+    act(() => result.current.leaveOut(result.current.selected[0]))
+    expect(result.current.ticks).toEqual({})
+    expect(result.current.isPicked).toBe(false)
+  })
+
+  it('join a comparison that goes on, first in line', async () => {
+    world.held = true
+    const { result } = open()
+    tick(result, ['Bennett', 2], ['Bennett', 3])
+    compare(result)
+    await waitFor(() => expect(found()).toEqual(['']))
+    await endFind()
+    tick(result, ['Furina', 2])
+    expect(result.current.isSelecting).toBe(true)
+    expect(found()).toEqual(['', 'Bennett:2'])
+    compare(result)
+    expect(waiting(result)).toEqual(['Furina:2', 'Bennett:2', 'Bennett:3'])
+    expect(world.finds[1].isCancelled()).toBe(false)
+    await endFind()
+    await endFind()
+    expect(found()).toEqual(['', 'Bennett:2', 'Furina:2', 'Bennett:3'])
+    await act(async () => world.finds[3].end())
+    await ended(result)
+    expect(result.current.progress).toMatchObject({ ways: 4, found: 4 })
+    expect(found()).toHaveLength(4)
+  })
+
+  it('are left to go on with when they are stopped, unless others are asked for', async () => {
+    world.held = true
+    const { result } = open()
+    tick(result, ['Bennett', 2], ['Bennett', 3])
+    compare(result)
+    await waitFor(() => expect(found()).toEqual(['']))
+    await endFind()
+    act(() => result.current.stop())
+    expect(result.current).toMatchObject({ running: false, ended: 'stopped' })
+    expect(waiting(result)).toEqual(['Bennett:2', 'Bennett:3'])
+    world.held = false
+    act(() => result.current.resume())
+    await ended(result)
+    expect(found().slice(2)).toEqual(['Bennett:2', 'Bennett:3'])
+    expect(result.current.ended).toBe('done')
+
+    world.held = true
+    tick(result, ['Furina', 2], ['Furina', 3])
+    compare(result)
+    await waitFor(() => expect(found()).toHaveLength(5))
+    act(() => result.current.stop())
+    world.held = false
+    tick(result, ['Furina', 0])
+    compare(result)
+    await ended(result)
+    expect(found().slice(5)).toEqual(['Furina:0'])
+    expect(waiting(result)).toEqual([])
+  })
+
+  it('are ticked again when something else is played in the Burst’s place', async () => {
+    const { result } = open()
+    tick(result, ['Furina', 3], ['Furina', 2], ['Bennett', 1])
+    compare(result)
+    await ended(result)
+    act(() => result.current.pick(result.current.known[1].plan))
+    const looked = result.current.plan.key
+    const { length } = found()
+    act(() => result.current.setInstead('Furina', 'N2'))
+    await act(async () => undefined)
+    // (they are to be compared, and are once that is asked for)
+    expect(found()).toHaveLength(length)
+    expect(result.current.plan.key).toBe(`${looked}/N2`)
+    expect(selected(result).sort()).toEqual(['Furina:2/N2', 'Furina:3/N2'])
+    compare(result)
+    await ended(result)
+    expect(found()).toHaveLength(length + 2)
+    // (what was found before is still there: with it again, nothing is left to compare)
+    act(() => result.current.setInstead('Furina', ''))
+    expect(result.current.ticks).toEqual({})
+    expect(known(result)).toHaveLength(5)
+  })
+
+  it('another rotation is compared alone, and out again', async () => {
+    const { result } = open()
+    const other = 'Bennett E Q -> Furina E Q'
+    act(() => result.current.addOther(other))
+    await ended(result)
+    expect(known(result).sort()).toEqual(['', `own:${other}`])
+    expect(world.finds).toHaveLength(2)
+    expect(result.current.plan.text).toBe(other)
+    act(() => result.current.removeOther(other))
+    expect(known(result)).toEqual([''])
+    expect(result.current.isPicked).toBe(false)
   })
 })

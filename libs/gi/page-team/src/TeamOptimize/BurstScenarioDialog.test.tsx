@@ -28,6 +28,7 @@ import { burstBoards, burstEntry, isReadyPlan, otherPlan } from './burstBoard'
 import { burstStore, forgetBursts } from './burstMemory'
 import type { PlanBuilds } from './burstScenarioRun'
 import { isReady } from './burstScenarioRun'
+import { lastTicked, tickedWays } from './burstSelection'
 import { replayTeam } from './tests/replayTeam'
 import type { UsedBurstPlan, useBurstScenarios } from './useBurstScenarios'
 import { useTeamOpt } from './useTeamOpt'
@@ -108,7 +109,11 @@ function Dialog(
 /** The dialog over a comparison as its hook tells it */
 function open(
   found: Found[] = [],
-  over: Partial<Scenarios> & { picked?: BurstChoices | string } = {},
+  over: Partial<Scenarios> & {
+    picked?: BurstChoices | string
+    /** The ways asked for, in a comparison of them alone */
+    asked?: BurstChoices[]
+  } = {},
   onUse = vi.fn(async (_: UsedBurstPlan) => true)
 ) {
   const { database, teamId } = replayTeam(keys, '')
@@ -127,19 +132,24 @@ function open(
       other === undefined ? board().planOf(choices)! : otherPlan(other)
     store.keep('', boards.keyOf(plan), burstEntry(board(), plan, builds))
   }
-  const { picked, ...rest } = over
+  const { picked, asked, ticks = {}, ...rest } = over
   const memory = store.get()
   const known = boards.knownOf(memory)
   const best = known.find(isReadyPlan)
+  const looksAt = lastTicked(ticks)
   const pickedPlan =
-    picked === undefined
-      ? undefined
-      : typeof picked === 'string'
-        ? otherPlan(picked)
-        : board().planOf(picked)
+    typeof picked === 'string'
+      ? otherPlan(picked)
+      : picked
+        ? board().planOf(picked)
+        : looksAt && board().wayOf(looksAt)
   const [asIs] = board().plans
   const singles = board().plans
   const builtOf: Scenarios['builtOf'] = (plan) => boards.builtOf(memory, plan)
+  const goal = asked ? [asIs, ...asked.map((c) => board().planOf(c)!)] : singles
+  const selected = tickedWays(board(), ticks, boards.keyOf).filter(
+    (plan) => plan.key && !builtOf(plan)
+  )
   const scenarios: Scenarios = {
     board: board(),
     known,
@@ -150,21 +160,35 @@ function open(
     plan: pickedPlan ?? best?.plan ?? asIs,
     isPicked: !!pickedPlan,
     pick: vi.fn(),
+    ticks,
+    tick: vi.fn(),
+    clearTicks: vi.fn(),
+    selected,
+    isSelecting: !picked && selected.length > 0,
+    leaveOut: vi.fn(),
+    waiting: goal.slice(1).filter((p) => asked && !builtOf(p)),
     quickEr: () => undefined,
     now: [],
-    run: found.length ? { start: 0, end: 60_000 } : undefined,
+    run: found.length
+      ? { start: 0, end: 60_000, isAll: !asked, asked: [] }
+      : undefined,
     running: false,
     ended: found.length ? 'done' : undefined,
     compared: found.length > 0,
     progress: {
-      singles: singles.length,
-      found: singles.filter((p) => builtOf(p)).length,
+      ways: goal.length,
+      found: goal.filter((p) => builtOf(p)).length,
       combined: 0,
-      left: 9,
+      left: asked ? 0 : 9,
+    },
+    rest: {
+      singles: singles.filter((p) => !builtOf(p)).length,
+      combinations: 9,
     },
     compare: vi.fn(),
+    compareAll: vi.fn(),
     compareMore: vi.fn(),
-    find: vi.fn(),
+    resume: vi.fn(),
     stop: vi.fn(),
     setInstead: vi.fn(),
     addOther: vi.fn(),
@@ -195,13 +219,22 @@ function open(
       </ThemeProvider>
     </DatabaseContext.Provider>
   )
-  return { scenarios, onClose, onUse }
+  return { scenarios, onClose, onUse, database, teamId }
 }
 
-const row = (name: string) => screen.getByRole('radiogroup', { name })
+const row = (name: string) =>
+  within(
+    screen.getByRole('group', { name: 'How often each Burst is used' })
+  ).getByRole('group', { name })
 const cells = (name: string) =>
   within(row(name))
-    .getAllByRole('radio')
+    .getAllByRole('checkbox')
+    .map((c) => c.getAttribute('aria-label'))
+const cell = (name: string | RegExp) => screen.getByRole('checkbox', { name })
+const ticked = () =>
+  screen
+    .getAllByRole('checkbox')
+    .filter((c) => c.getAttribute('aria-checked') === 'true')
     .map((c) => c.getAttribute('aria-label'))
 const ranked = () =>
   within(screen.getByRole('radiogroup', { name: 'Compared, best first' }))
@@ -212,7 +245,7 @@ const noButton = (name: string | RegExp) =>
   expect(screen.queryByRole('button', { name })).toBeNull()
 
 describe('BurstScenarioDialog: before anything is compared', () => {
-  it('has each Burst’s ways, the one in use marked, and one thing to do', () => {
+  it('has each Burst’s ways to tick, the one in use marked, and all of them to compare', () => {
     const { scenarios } = open()
     expect(cells('Furina')).toEqual([
       'Furina every rotation, Now',
@@ -220,30 +253,55 @@ describe('BurstScenarioDialog: before anything is compared', () => {
       'Furina every 3rd',
       'Furina never',
     ])
+    expect(ticked()).toEqual([])
+    expect(screen.getByRole('status').textContent).toBe(
+      'Tick the ways to compare, or compare them all'
+    )
     expect(
-      within(row('Navia'))
-        .getByRole('radio', { name: /every rotation/ })
-        .getAttribute('aria-checked')
-    ).toBe('true')
-    expect(screen.getByText('7 ways to compare')).toBeTruthy()
-    expect(screen.getByText('The best ways will be listed here')).toBeTruthy()
-    noButton(/Use with builds|Continue/)
-    fireEvent.click(button('Compare DPS'))
-    expect(scenarios.compare).toHaveBeenCalledOnce()
+      screen.getByText('The ways you compare are listed here')
+    ).toBeTruthy()
+    noButton(/Use with builds|Continue|Clear|this way/)
+    fireEvent.click(cell('Navia never'))
+    expect(scenarios.tick).toHaveBeenCalledWith('Navia', 0)
+    fireEvent.click(button('Compare all ways'))
+    expect(scenarios.compareAll).toHaveBeenCalledOnce()
+    expect(scenarios.compare).not.toHaveBeenCalled()
   })
 
-  it('shows a way that is picked, and finds builds for it alone if wanted', () => {
-    const picked = { Furina: every(2) }
-    const { scenarios } = open([], { picked })
+  it('compares the one way ticked, and nothing else', () => {
+    const { scenarios } = open([], { ticks: { Furina: [2] } })
+    expect(ticked()).toEqual(['Furina every 2nd'])
     expect(screen.getByText('Your pick')).toBeTruthy()
     expect(screen.getByText('DPS not compared yet')).toBeTruthy()
-    fireEvent.click(button('Only this one'))
-    expect(scenarios.find).toHaveBeenCalledWith(scenarios.plan)
-    // (another member’s cell is that change with this one)
-    fireEvent.click(screen.getByRole('radio', { name: 'Navia never' }))
-    expect(scenarios.pick).toHaveBeenCalledWith({
-      choices: { Furina: every(2), Navia: every(0) },
-    })
+    expect(screen.getByText('1 way selected')).toBeTruthy()
+    // (that would read as all of those ticked)
+    noButton('Compare all ways')
+    fireEvent.click(button('Compare this way'))
+    expect(scenarios.compare).toHaveBeenCalledOnce()
+    expect(scenarios.compareAll).not.toHaveBeenCalled()
+    fireEvent.click(button('Clear'))
+    expect(scenarios.clearTicks).toHaveBeenCalledOnce()
+  })
+
+  it('lists the ways the ticks make, each to be left out', () => {
+    const { scenarios } = open([], { ticks: { Furina: [2, 3], Navia: [0] } })
+    expect(ticked()).toEqual([
+      'Furina every 2nd',
+      'Furina every 3rd',
+      'Navia never',
+    ])
+    expect(screen.getByText('2 ways selected')).toBeTruthy()
+    expect(screen.getByText('Ways to compare')).toBeTruthy()
+    expect(ranked()).toEqual([
+      'Furina every 2nd, Navia never, Selected',
+      'Furina every 3rd, Navia never, Selected',
+    ])
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Leave this way out' })[0]
+    )
+    expect(scenarios.leaveOut).toHaveBeenCalledWith(scenarios.selected[0])
+    fireEvent.click(button('Compare 2 ways'))
+    expect(scenarios.compare).toHaveBeenCalledOnce()
   })
 
   it('tells what each way needs with the builds there are', () => {
@@ -277,7 +335,7 @@ describe('BurstScenarioDialog: what was compared', () => {
       'Navia never, 95,000 DPS, −5.0%',
       'Furina never, 92,000 DPS, −8.0%',
     ])
-    expect(screen.getByText('7 ways compared')).toBeTruthy()
+    expect(screen.getByText('6 ways compared')).toBeTruthy()
   })
 
   it('offers the best to use with its builds, and closes once the tab has it', async () => {
@@ -308,8 +366,7 @@ describe('BurstScenarioDialog: what was compared', () => {
   it('has nothing to use where the tab has the best builds already', () => {
     const own = { builds: buildsOf(100_000, { run: undefined }) }
     open([own, ...all.slice(3)])
-    // (some ways have no builds yet: it is only what is in use)
-    expect(screen.getByText('As it is now')).toBeTruthy()
+    expect(screen.getByText('Best of these')).toBeTruthy()
     expect(screen.getByText('In use')).toBeTruthy()
     noButton(/^Use/)
     cleanup()
@@ -324,7 +381,7 @@ describe('BurstScenarioDialog: what was compared', () => {
 
   it('offers builds found for the rotation as it is, which the tab has not', async () => {
     const { onUse } = open([all[0], ...all.slice(3)])
-    expect(screen.getByText('As it is now')).toBeTruthy()
+    expect(screen.getByText('Best of these')).toBeTruthy()
     expect(screen.queryByText('In use')).toBeNull()
     await act(async () => void fireEvent.click(button('Use these builds')))
     expect(onUse).toHaveBeenCalledWith({ burstEvery: {}, dps: 100_000 })
@@ -332,7 +389,12 @@ describe('BurstScenarioDialog: what was compared', () => {
 
   it('goes on with more combinations, never by a click meant for Stop', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    const run = { start: Date.now() - 5000, end: Date.now() }
+    const run = {
+      start: Date.now() - 5000,
+      end: Date.now(),
+      isAll: true,
+      asked: [],
+    }
     const { scenarios } = open(all, { run })
     fireEvent.click(button('More combinations'))
     expect(scenarios.compareMore).not.toHaveBeenCalled()
@@ -343,9 +405,87 @@ describe('BurstScenarioDialog: what was compared', () => {
 
   it('goes on where it was stopped', () => {
     const { scenarios } = open(all.slice(0, 3), { ended: 'stopped' })
-    expect(screen.getByText('3 ways compared · stopped')).toBeTruthy()
+    expect(screen.getByText('2 ways compared · stopped')).toBeTruthy()
     fireEvent.click(button('Continue'))
-    expect(scenarios.compare).toHaveBeenCalledOnce()
+    expect(scenarios.resume).toHaveBeenCalledOnce()
+  })
+
+  it('goes on with the ways ticked where it was stopped before it had anything', () => {
+    const asked = [{ Furina: every(2) }, { Navia: every(2) }]
+    const run = { start: 0, end: 1, isAll: false, asked: [] }
+    const { scenarios } = open([], { asked, run, ended: 'stopped' })
+    expect(screen.getByRole('status').textContent).toBe('Stopped')
+    expect(ranked()).toEqual([
+      'Furina every 2nd, Not compared',
+      'Navia every 2nd, Not compared',
+    ])
+    // (the main button goes on with those: all others are for the line’s)
+    fireEvent.click(button('Continue'))
+    expect(scenarios.resume).toHaveBeenCalledOnce()
+    fireEvent.click(button('Compare all ways'))
+    expect(scenarios.compareAll).toHaveBeenCalledOnce()
+    cleanup()
+    forgetBursts()
+    const all = open([], { run: { ...run, isAll: true }, ended: 'stopped' })
+    fireEvent.click(button('Continue'))
+    expect(all.scenarios.resume).toHaveBeenCalledOnce()
+    noButton('Compare all ways')
+    cleanup()
+    forgetBursts()
+    // (with the builds the tab has, or without enough Energy Recharge in any)
+    for (const builds of [
+      buildsOf(100_000, { run: undefined }),
+      short(80_000),
+    ]) {
+      const { scenarios } = open([{ builds }], {
+        asked,
+        run,
+        ended: 'stopped',
+        compared: false,
+      })
+      noButton(/^Use/)
+      fireEvent.click(button('Continue'))
+      expect(scenarios.resume).toHaveBeenCalledOnce()
+      cleanup()
+      forgetBursts()
+    }
+  })
+
+  it('has the rest to compare after the ways that were ticked', () => {
+    const { scenarios } = open(all.slice(0, 3), {
+      asked: [{ Furina: every(2) }, { Furina: every(3) }],
+    })
+    expect(screen.getByText('2 ways compared')).toBeTruthy()
+    expect(screen.getByText('Best of these')).toBeTruthy()
+    expect(button('Use with builds')).toBeTruthy()
+    fireEvent.click(button('Compare all ways'))
+    expect(scenarios.compareAll).toHaveBeenCalledOnce()
+    expect(scenarios.compareMore).not.toHaveBeenCalled()
+  })
+
+  it('compares what is ticked next, while one of the list is looked at too', () => {
+    const ticks = { Navia: [2, 3] }
+    const { scenarios } = open(all.slice(0, 2), { ticks })
+    noButton(/^Use/)
+    fireEvent.click(button('Compare 2 ways'))
+    expect(scenarios.compare).toHaveBeenCalledTimes(1)
+    cleanup()
+    forgetBursts()
+    const looking = open(all.slice(0, 2), {
+      ticks,
+      picked: { Furina: every(2) },
+    })
+    expect(button('Use with builds')).toBeTruthy()
+    fireEvent.click(button('Compare 2 ways'))
+    expect(looking.scenarios.compare).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows what a ticked way came to', () => {
+    open(all, { ticks: { Navia: [2] } })
+    expect(ticked()).toEqual(['Navia every 2nd, −3.0%, 100% ER'])
+    expect(screen.getByText('Your pick')).toBeTruthy()
+    expect(button('Use with builds')).toBeTruthy()
+    expect(screen.getByText('6 ways compared')).toBeTruthy()
   })
 
   it('shows eight rows, the one looked at too, and all of them if wanted', () => {
@@ -372,19 +512,21 @@ describe('BurstScenarioDialog: what was compared', () => {
 })
 
 describe('BurstScenarioDialog: a comparison under way', () => {
+  const run = (isAll = true) => ({ start: Date.now(), isAll, asked: [] })
+
   it('says what it does, can be stopped, and the best so far can be used', () => {
     const { scenarios } = open(all.slice(0, 2), {
       running: true,
       ended: undefined,
-      run: { start: Date.now() },
+      run: run(),
       now: [planOf({ Navia: every(2) }), planOf({ Furina: every(0) })],
     })
     expect(screen.getByRole('status').textContent).toBe(
       'Finding builds: Navia every 2nd · Furina never'
     )
-    expect(screen.getByText('2 of 7')).toBeTruthy()
+    expect(screen.getByText('1 of 6')).toBeTruthy()
     const busy = screen
-      .getAllByRole('radio')
+      .getAllByRole('checkbox')
       .filter((cell) => cell.getAttribute('aria-busy') === 'true')
     expect(busy.map((cell) => cell.getAttribute('aria-label'))).toEqual([
       expect.stringMatching(/^Furina never/),
@@ -396,19 +538,70 @@ describe('BurstScenarioDialog: a comparison under way', () => {
     expect(scenarios.stop).toHaveBeenCalledOnce()
   })
 
-  it('has nothing to use before there are any builds', () => {
-    open([], { running: true, run: { start: Date.now() } })
-    expect(screen.getByText('Finding its builds…')).toBeTruthy()
-    expect(button('Use these builds')).toHaveProperty('disabled', true)
-    noButton('Compare DPS')
-  })
-
-  it('has nothing to use before a pick has builds', () => {
-    open(all.slice(0, 1), {
+  it('goes through the ways asked for, and lists what is left of them', () => {
+    const asked = [
+      { Furina: every(2) },
+      { Navia: every(2) },
+      { Furina: every(3), Navia: every(2) },
+    ]
+    const going = {
+      asked,
       running: true,
       ended: undefined,
-      run: { start: Date.now() },
-      picked: { Navia: every(2) },
+      run: run(false),
+      now: [planOf(asked[1])],
+    }
+    const { scenarios } = open(all.slice(0, 2), going)
+    expect(screen.getByText('1 of 3')).toBeTruthy()
+    expect(ranked()).toEqual([
+      'Furina every 2nd, 110,000 DPS, +10%',
+      'Your rotation, 100,000 DPS, now',
+      'Navia every 2nd, Finding builds',
+      'Furina every 3rd, Navia every 2nd, Next',
+    ])
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Leave this way out' })[1]
+    )
+    expect(scenarios.leaveOut).toHaveBeenCalledWith(planOf(asked[2]))
+    cleanup()
+    forgetBursts()
+    // (more can be asked for meanwhile)
+    const more = open(all.slice(0, 2), { ...going, ticks: { Navia: [0] } })
+    expect(ranked()[4]).toBe('Navia never, Selected')
+    expect(button('Stop')).toBeTruthy()
+    fireEvent.click(button('Compare this way'))
+    expect(more.scenarios.compare).toHaveBeenCalledOnce()
+    cleanup()
+    forgetBursts()
+    const stopped = open(all.slice(0, 2), {
+      ...going,
+      running: false,
+      now: [],
+      ended: 'stopped',
+    })
+    expect(ranked().slice(2)).toEqual([
+      'Navia every 2nd, Not compared',
+      'Furina every 3rd, Navia every 2nd, Not compared',
+    ])
+    fireEvent.click(button('Continue'))
+    expect(stopped.scenarios.resume).toHaveBeenCalledOnce()
+  })
+
+  it('has nothing to use before there are any builds', () => {
+    open([], { running: true, run: run() })
+    expect(screen.getByText('Finding its builds…')).toBeTruthy()
+    expect(button('Use these builds')).toHaveProperty('disabled', true)
+    noButton(/^Compare all ways/)
+  })
+
+  it('has nothing to use before a way asked for has builds', () => {
+    const asked = [{ Navia: every(2) }]
+    open(all.slice(0, 1), {
+      asked,
+      running: true,
+      ended: undefined,
+      run: run(false),
+      picked: asked[0],
     })
     expect(screen.getByText('Finding its builds…')).toBeTruthy()
     expect(button('Use with builds')).toHaveProperty('disabled', true)
@@ -454,7 +647,8 @@ describe('BurstScenarioDialog: Energy Recharge', () => {
     cleanup()
     forgetBursts()
     // (one that can be played may still come)
-    open(none, { running: true, ended: undefined, run: { start: Date.now() } })
+    const run = { start: Date.now(), isAll: true, asked: [] }
+    open(none, { running: true, ended: undefined, run })
     expect(ranked()).toHaveLength(1)
     expect(button('Show 1 out of reach')).toBeTruthy()
   })
@@ -474,7 +668,8 @@ describe('BurstScenarioDialog: Energy Recharge', () => {
         builds: { failure } as unknown as PlanBuilds,
       },
     ]
-    open(none, { running: true, ended: undefined, run: { start: Date.now() } })
+    const run = { start: Date.now(), isAll: true, asked: [] }
+    open(none, { running: true, ended: undefined, run })
     expect(
       screen.getByText(
         'With the 160% Energy Recharge Navia needs, another minimum you set is out of reach: CRIT Rate 118%, needs 250%.'
@@ -483,14 +678,50 @@ describe('BurstScenarioDialog: Energy Recharge', () => {
     expect(screen.queryByText('A minimum is out of reach')).toBeNull()
     cleanup()
     forgetBursts()
-    open(none)
+    const { scenarios } = open(none)
     expect(screen.getByText('A minimum is out of reach')).toBeTruthy()
-    expect(button('Compare DPS')).toBeTruthy()
+    fireEvent.click(button('Compare all ways'))
+    expect(scenarios.resume).toHaveBeenCalledOnce()
+    cleanup()
+    forgetBursts()
+    // (with the ways ticked: those again)
+    const asked = [{ Navia: every(2) }, { Furina: every(2) }]
+    const stops = { builds: { failure } as unknown as PlanBuilds }
+    const again = open([stops], { asked }).scenarios
+    fireEvent.click(button('Compare 2 ways'))
+    expect(again.resume).toHaveBeenCalledOnce()
     cleanup()
     forgetBursts()
     // (one that can be played: only the others are stopped by it)
     open([...none, { choices: { Navia: every(0) }, builds: buildsOf(90_000) }])
     expect(screen.queryByText('A minimum is out of reach')).toBeNull()
+  })
+
+  it('goes on with more artifacts where the team has too few', async () => {
+    const failure = {
+      type: 'slots',
+      slots: { Furina: [{ slotKey: 'goblet', levelLow: 20, levelHigh: 20 }] },
+      pool: {
+        worn: 2,
+        level: 0,
+        mainStat: 0,
+        excluded: 0,
+        several: 0,
+        waysOut: [{ everyone: true }],
+      },
+    }
+    const { scenarios, database, teamId } = open(
+      [{ builds: { failure } as unknown as PlanBuilds }],
+      { asked: [{ Navia: every(2) }] }
+    )
+    expect(screen.getByText('Not enough artifacts for the team')).toBeTruthy()
+    // (no line of a comparison, and no heading of a list there is not)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByText(/^Best first/)).toBeNull()
+    fireEvent.click(button('other characters’ artifacts'))
+    expect(database.teams.get(teamId)!.teamOpt!.useOtherChars).toBe(true)
+    await vi.waitFor(() => expect(scenarios.resume).toHaveBeenCalledOnce())
+    expect(scenarios.compareAll).not.toHaveBeenCalled()
   })
 
   it('says that using one ends typed-in requirements', () => {
@@ -531,12 +762,6 @@ describe('BurstScenarioDialog: what else can be compared', () => {
       picked: other,
     })
     expect(screen.getByText('Other rotation')).toBeTruthy()
-    // (it is none of the table’s)
-    expect(
-      screen
-        .getAllByRole('radio', { name: /^(Furina|Navia) every/ })
-        .filter((c) => c.getAttribute('aria-checked') === 'true')
-    ).toHaveLength(0)
     fireEvent.click(button('Remove this rotation'))
     expect(scenarios.removeOther).toHaveBeenCalledWith(other)
 
@@ -544,7 +769,7 @@ describe('BurstScenarioDialog: what else can be compared', () => {
     const field = screen.getByRole('textbox', { name: 'Another rotation' })
     expect(field).toHaveProperty('value', other)
     fireEvent.change(field, { target: { value: ' Navia E Q -> Furina E ' } })
-    fireEvent.click(button('Add'))
+    fireEvent.click(button('Compare'))
     expect(scenarios.addOther).toHaveBeenCalledWith('Navia E Q -> Furina E')
   })
 })
@@ -557,6 +782,15 @@ describe('BurstScenarioDialog on a phone', () => {
     expect(screen.getAllByText('Best')).toHaveLength(2)
     await act(async () => void fireEvent.click(button('Use with builds')))
     expect(onUse).toHaveBeenCalledOnce()
+  })
+
+  it('compares the ways ticked from the same bar', () => {
+    setWidth(390)
+    const { scenarios } = open([], { ticks: { Furina: [2, 3] } })
+    // (on the line, and in the bar)
+    expect(screen.getAllByText('2 ways selected')).toHaveLength(2)
+    fireEvent.click(button('Compare 2 ways'))
+    expect(scenarios.compare).toHaveBeenCalledOnce()
   })
 })
 
@@ -581,6 +815,18 @@ describe('a comparison’s line', () => {
     expect(say({ isInSingles: true })).toBe('Trying each way…')
     expect(say({})).toBe('Trying combinations…')
     expect(say({ now: [planOf({})] })).toBe('Finding your rotation’s builds')
+  })
+
+  it('says what is there once it ended', () => {
+    const ended = { running: false, ended: 'stopped' } as const
+    // (nobody was asked for: only the rotation as it is has builds)
+    expect(say({ ...ended, compared: 0, isYoursFound: true })).toBe(
+      'Builds found for your rotation · stopped'
+    )
+    expect(say({ ...ended, compared: 0 })).toBe('Stopped')
+    expect(say({ running: false, compared: undefined })).toBe(
+      'Tick the ways to compare, or compare them all'
+    )
   })
 
   it('never goes back, and is full only at the end', () => {

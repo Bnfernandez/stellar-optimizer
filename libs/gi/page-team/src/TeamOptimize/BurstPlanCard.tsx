@@ -30,12 +30,12 @@ import { RotationView } from './RotationSearchRows'
 import { FieldLabel, focusSx, hairline, numSx, type } from './ui'
 
 /** What the plan shown is to the player */
-export type PlanRole = 'yours' | 'yoursBest' | 'best' | 'bestSoFar' | 'picked'
+export type PlanRole = 'yours' | 'bestOfThese' | 'best' | 'bestSoFar' | 'picked'
 
 export const roleTitle = (t: TFunction, role: PlanRole): string =>
   ({
     yours: t('teamOpt.bursts.roleYours', 'As it is now'),
-    yoursBest: t('teamOpt.bursts.roleYoursBest', 'Best of these'),
+    bestOfThese: t('teamOpt.bursts.roleYoursBest', 'Best of these'),
     best: t('teamOpt.bursts.roleBest', 'Best'),
     bestSoFar: t('teamOpt.bursts.roleBestSoFar', 'Best so far'),
     picked: t('teamOpt.bursts.rolePicked', 'Your pick'),
@@ -100,7 +100,7 @@ export function BurstPlanCard({
   const gain = plan.key ? gainOf(builds, asIs) : undefined
   const short = builds?.short && shortReasons(t, builds, names)
   const isCounted = !!builds?.shown && !short
-  const isWinner = role === 'best' || role === 'yoursBest'
+  const isWinner = role === 'best' || role === 'bestOfThese'
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -385,38 +385,30 @@ function GearLine({ row }: { row: GearRow }) {
   )
 }
 
-/** What can be done with the plan shown */
-export type PlanAction = 'compare' | 'finding' | 'use' | 'using' | 'inUse'
+/** What comparing the ways ticked is called */
+export const compareText = (t: TFunction, ways: number): string =>
+  t('teamOpt.bursts.compareWays', {
+    defaultValue_one: 'Compare this way',
+    defaultValue_other: 'Compare {{count}} ways',
+    count: ways,
+  })
+
+/** What is to be done next */
+export interface MainAction {
+  label: string
+  /** Not to be pressed yet, being done, or done */
+  state?: 'off' | 'busy' | 'done'
+  onClick?: () => void
+}
 
 /** The one main button: compare, then use the plan shown with its builds */
 export function BurstPlanAction({
-  action,
-  isYours,
+  label,
+  state,
   isWide,
-  onCompare,
-  onFind,
-  onUse,
-}: {
-  action?: PlanAction
-  /** The plan is the rotation as it is: only its builds are new */
-  isYours: boolean
-  isWide: boolean
-  onCompare: () => void
-  onFind: () => void
-  onUse: () => void
-}) {
-  const { t } = useTranslation('page_team')
-  if (!action) return null
-  const wide = {
-    ...focusSx,
-    height: 40,
-    px: 2,
-    fontSize: 14,
-    fontWeight: 650,
-    whiteSpace: 'nowrap',
-    ...(isWide && { flex: '1 1 auto' }),
-  } as const
-  if (action === 'inUse')
+  onClick,
+}: MainAction & { isWide: boolean }) {
+  if (state === 'done')
     return (
       <Box
         sx={{
@@ -433,47 +425,36 @@ export function BurstPlanAction({
         }}
       >
         <CheckRoundedIcon sx={{ fontSize: 18 }} />
-        {t('teamOpt.search.inUse', 'In use')}
+        {label}
       </Box>
     )
-  if (action === 'compare')
-    return (
-      <>
-        {!isYours && (
-          <Button
-            color="inherit"
-            onClick={onFind}
-            sx={{ ...wide, flex: 'none' }}
-          >
-            {t('teamOpt.bursts.onlyThis', 'Only this one')}
-          </Button>
-        )}
-        <Button
-          variant="contained"
-          color="inherit"
-          onClick={onCompare}
-          sx={[wide, giCtaSx]}
-        >
-          {t('teamOpt.bursts.compare', 'Compare DPS')}
-        </Button>
-      </>
-    )
-  const isBusy = action !== 'use'
+  const isBusy = state === 'busy'
   return (
     <Button
       variant="contained"
       color="inherit"
       aria-busy={isBusy || undefined}
-      disabled={action === 'finding'}
-      onClick={isBusy ? undefined : onUse}
-      sx={[wide, giCtaSx, isBusy && { pointerEvents: 'none' }]}
+      aria-label={isBusy ? label : undefined}
+      disabled={state === 'off'}
+      onClick={isBusy ? undefined : onClick}
+      sx={[
+        {
+          ...focusSx,
+          height: 40,
+          px: 2,
+          fontSize: 14,
+          fontWeight: 650,
+          whiteSpace: 'nowrap',
+          ...(isWide && { flex: '1 1 auto' }),
+          ...(isBusy && { pointerEvents: 'none' }),
+        },
+        giCtaSx,
+      ]}
     >
-      {action === 'using' ? (
+      {isBusy ? (
         <CircularProgress aria-hidden size={18} thickness={5} color="inherit" />
-      ) : isYours ? (
-        t('teamOpt.bursts.useBuilds', 'Use these builds')
       ) : (
-        t('teamOpt.bursts.use', 'Use with builds')
+        label
       )}
     </Button>
   )

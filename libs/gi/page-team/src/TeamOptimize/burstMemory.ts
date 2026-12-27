@@ -30,11 +30,16 @@ export interface BurstStore {
   set: (change: Partial<BurstMemory>) => void
   /** Keeps builds found with `settings`; those found with others go */
   keep: (settings: string, key: string, entry: BurstEntry) => void
+  /**
+   * Before a comparison: lets go of builds that are of no use to it, and of the oldest but the
+   * rotation's own. Never during one, which would find them again.
+   */
+  makeRoom: (ownKey: string, isUseless: (builds: PlanBuilds) => boolean) => void
   subscribe: (listener: () => void) => () => void
 }
 
-/** Plans whose builds are kept, at most: each has its whole result */
-const MOST_KEPT = 60
+/** Plans whose builds are kept for the next comparison, at most: every way of four members, and more */
+const MOST_KEPT = 300
 
 const empty: BurstMemory = {
   settings: '',
@@ -59,11 +64,17 @@ function newStore(): BurstStore {
       )
       built.delete(key)
       built.set(key, entry)
-      for (const old of built.keys()) {
-        if (built.size <= MOST_KEPT) break
-        built.delete(old)
-      }
       set({ settings, built })
+    },
+    makeRoom: (ownKey, isUseless) => {
+      const built = new Map(memory.built)
+      for (const [key, { builds }] of memory.built)
+        if (isUseless(builds)) built.delete(key)
+      for (const key of [...built.keys()]) {
+        if (built.size <= MOST_KEPT) break
+        if (key !== ownKey) built.delete(key)
+      }
+      if (built.size < memory.built.size) set({ built })
     },
     subscribe: (listener) => {
       listeners.add(listener)

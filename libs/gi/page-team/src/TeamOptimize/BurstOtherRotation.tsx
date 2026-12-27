@@ -132,7 +132,7 @@ export function BurstOtherRotation({
               disabled={!canAdd}
               sx={{ borderColor: tokens.hairlineStrong }}
             >
-              {t('teamOpt.bursts.add', 'Add')}
+              {t('teamOpt.bursts.compareOther', 'Compare')}
             </Button>
           </Box>
         </Box>

@@ -1,6 +1,5 @@
 import { clamp } from '@genshin-optimizer/common/util'
 import { kqmRunner } from '@genshin-optimizer/engine/optimizers/kqm'
-import type { BurstChoices } from '@genshin-optimizer/engine/optimizers/rotation'
 import {
   type BurstEvery,
   type BurstPlan,
@@ -30,7 +29,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { KnownPlan } from './burstBoard'
-import { burstBoards, burstEntry, isReadyPlan, otherPlan } from './burstBoard'
+import { burstBoards, burstEntry, isOther, isReadyPlan } from './burstBoard'
 import type { BurstMemory } from './burstMemory'
 import { burstStore } from './burstMemory'
 import type { PlanBuilds, PlayedWith, ReadyBuilds } from './burstScenarioRun'
@@ -40,6 +39,15 @@ import {
   MOST_COMBINATIONS,
   NEAR_BEST,
 } from './burstScenarioRun'
+import type { BurstTicks, BurstWay } from './burstSelection'
+import {
+  lastTicked,
+  planOfWay,
+  plansOfWays,
+  tickedWays,
+  toggledTick,
+  wayOfPlan,
+} from './burstSelection'
 import {
   isManualEr,
   playedBurstsOf,
@@ -100,17 +108,19 @@ export interface UsedBurstPlan {
   isYours: boolean
 }
 
-/** What the player looks at: the rotation with these changes, or another one they wrote */
-type Picked = { choices: BurstChoices } | { other: string }
+/** A comparison: of the ways asked for, and of all others that may be the best if `isAll` */
+export interface BurstsRun {
+  start: number
+  end?: number
+  isAll: boolean
+  asked: readonly BurstWay[]
+}
 
 /** A comparison under way */
-interface Job {
+interface Job extends Pick<BurstsRun, 'isAll' | 'asked'> {
   cancelled: boolean
   /** It finds builds (else it only plays plans with those there are) */
   finds: boolean
-  /** …for every plan that may be the best, not only for those asked for */
-  all: boolean
-  asked: BurstPlan[]
   /** It goes by what is asked for now, or stops */
   askedAgain?: () => void
 }
@@ -132,6 +142,10 @@ const runsAtOnce = (tab: 'kqm' | 'team', threads: number) =>
 
 const noBuilds: BurstMemory['built'] = new Map()
 const noPlans: readonly BurstPlan[] = []
+const noTicks: BurstTicks = {}
+
+/** Without builds for another reason than Energy: it may have some the next time */
+const isOver = ({ failure, short }: PlanBuilds) => !!failure && !short
 
 /** The same object as long as it says the same */
 function useSame<T>(value: T): T {
@@ -248,19 +262,29 @@ export function useBurstScenarios({
   const known = useMemo(() => boards.knownOf(memory), [boards, memory])
   const best = known.find(isReadyPlan)
 
-  const [picked, setPicked] = useState<Picked>()
-  const pickedPlan =
-    picked &&
-    ('other' in picked ? otherPlan(picked.other) : board.planOf(picked.choices))
   const [asIs] = board.plans
-  const plan = pickedPlan ?? best?.plan ?? asIs
   const builtOf = useCallback(
     (own: BurstPlan) => boards.builtOf(memory, own),
     [boards, memory]
   )
+  const isOpen = useCallback(
+    (own: BurstPlan) => {
+      const builds = builtOf(own)
+      return !builds || isOver(builds)
+    },
+    [builtOf]
+  )
+
+  /** What the player looks at; undefined: the best so far */
+  const [look, setLook] = useState<BurstWay>()
+  const looked = look && planOfWay(board, look)
+  const plan = looked ?? best?.plan ?? asIs
+  const [ticks, setTicks] = useState(noTicks)
+  /** Ways the ticks make that were taken out of them (`BurstPlan.key`) */
+  const [leftOut, setLeftOut] = useState<readonly string[]>([])
 
   const [now, setNow] = useState(noPlans)
-  const [run, setRun] = useState<{ start: number; end?: number }>()
+  const [run, setRun] = useState<BurstsRun>()
   const [running, setRunning] = useState(false)
   const [ended, setEnded] = useState<BurstsEnded>()
   /** What plans need and do with the builds the rotation has now */
@@ -283,20 +307,31 @@ export function useBurstScenarios({
     own.askedAgain?.()
   }, [])
 
-  const begin = (all: boolean, asked: BurstPlan[], near: number) => {
+  /** Changes what the comparison is asked for */
+  const askFor = (asked: readonly BurstWay[]) => {
+    const own = job.current
+    setRun((r) => r && { ...r, isAll: r.isAll || !!own?.isAll, asked })
+    if (!own?.finds) return
+    own.asked = asked
+    own.askedAgain?.()
+  }
+  const begin = (
+    isAll: boolean,
+    asked: readonly BurstWay[],
+    near = NEAR_BEST
+  ) => {
     const before = job.current
     if (before?.finds) {
-      // (it goes on, with what is asked for now)
-      before.all ||= all
-      before.asked = asked
-      before.askedAgain?.()
+      // (it goes on, with these first)
+      before.isAll ||= isAll
+      askFor([...asked, ...before.asked])
       return
     }
     cancel()
     const own: Job = {
       cancelled: false,
-      finds: all || asked.length > 0,
-      all,
+      finds: isAll || asked.length > 0,
+      isAll,
       asked,
     }
     job.current = own
@@ -308,21 +343,34 @@ export function useBurstScenarios({
       }
     const memoryNow = () => forSettings(store.get(), settings)
     const boardNow = () => boards.boardOf(memoryNow())
+    const builtNow = (plan: BurstPlan) => boards.builtOf(memoryNow(), plan)
+    let last: { of: unknown[]; plans: readonly BurstPlan[] } | undefined
+    /** What it is asked for, made anew only when that or the board changes */
+    const askedNow = () => {
+      if (!own.finds) return noPlans
+      const board = boardNow()
+      if (last?.of[0] !== board || last.of[1] !== own.asked)
+        last = {
+          of: [board, own.asked],
+          // (none is compared with nothing: the rotation as it is has its builds first)
+          plans: [board.plans[0], ...plansOfWays(board, own.asked)],
+        }
+      return last.plans
+    }
     const { beside, builds } = sharedThreads(tab, PLAY_THREADS, maxWorkers)
     const takesTurns = !beside.threads
     const atOnce = takesTurns ? 1 : runsAtOnce(tab, builds)
+    /** How many plans share the threads: a few asked for have more of them each */
+    const sharing = () =>
+      own.isAll
+        ? atOnce
+        : clamp(askedNow().filter((p) => !builtNow(p)).length, 1, atOnce)
     if (own.finds && tab === 'team') keepTeamOptWorkers(atOnce)
     const runner =
       own.finds && tab === 'kqm' ? kqmRunner(database, !takesTurns) : undefined
     if (own.finds) {
-      // (what failed for another reason than Energy may not any more)
-      const { built } = memoryNow()
-      const isOver = ({ failure, short }: PlanBuilds) => !!failure && !short
-      if ([...built.values()].some((entry) => isOver(entry.builds)))
-        store.set({
-          built: new Map([...built].filter(([, e]) => !isOver(e.builds))),
-        })
-      setRun({ start: Date.now() })
+      store.makeRoom(boards.keyOf(asIs), isOver)
+      setRun({ start: Date.now(), isAll, asked })
       setRunning(true)
       setEnded(undefined)
     }
@@ -352,7 +400,7 @@ export function useBurstScenarios({
             rankingBonusStats: () => rankingBonusStats?.current ?? undefined,
             maxWorkers: {
               alone: maxWorkers,
-              beside: Math.max(1, Math.floor(builds / atOnce)),
+              beside: Math.max(1, Math.floor(builds / sharing())),
             },
           })
       return find({ text: plan.text, opener }, options)
@@ -398,7 +446,7 @@ export function useBurstScenarios({
     compareBursts({
       plans: () => boardNow().plans,
       combinations: (of) => boardNow().combinations(of),
-      built: (plan) => boards.builtOf(memoryNow(), plan),
+      built: builtNow,
       keep: (plan, builds) =>
         store.keep(
           settings,
@@ -412,8 +460,8 @@ export function useBurstScenarios({
         const instead = await bestStandIns(text, names, boardNow(), playSome)
         if (!isCancelled()) store.set({ settled: { text, instead } })
       },
-      asked: () => own.asked,
-      onlyAsked: () => !own.all,
+      asked: askedNow,
+      onlyAsked: () => !own.isAll,
       most: MOST_COMBINATIONS,
       near,
       atOnce,
@@ -436,7 +484,7 @@ export function useBurstScenarios({
           if (!own.finds) return
           setRunning(false)
           setRun((r) => r && { ...r, end: Date.now() })
-          if (own.all || !isDone) setEnded(isDone ? 'done' : 'stopped')
+          setEnded(isDone ? 'done' : 'stopped')
         })
       )
       .finally(() => {
@@ -447,14 +495,14 @@ export function useBurstScenarios({
   const latest = useRef({ begin, live })
   latest.current = { begin, live }
 
-  // (what each change needs with the builds there are: played as the dialog opens)
   useEffect(() => {
     setQuick(undefined)
     setRunning(false)
     setNow(noPlans)
     setRun(undefined)
     setEnded(undefined)
-    latest.current.begin(false, [], NEAR_BEST)
+    // (what each change needs with the builds there are)
+    latest.current.begin(false, [])
     return cancel
   }, [boards, settings, cancel])
   useEffect(
@@ -468,22 +516,40 @@ export function useBurstScenarios({
   )
 
   const compared = known.some((k) => k.builds !== own)
-  /** Finds builds for what the player looks at, once anything was compared */
-  const ask = (own: BurstPlan | undefined, always = compared || running) => {
-    if (!own || !always || builtOf(own)) return
-    latest.current.begin(
-      false,
-      [asIs, own].filter((p) => !builtOf(p)),
-      NEAR_BEST
+  /** The ways the last comparison was asked for */
+  const askedWays = run?.asked
+  const asked = useMemo(
+    () => (askedWays ? plansOfWays(board, askedWays) : noPlans),
+    [askedWays, board]
+  )
+  const ticked = useMemo(
+    () => tickedWays(board, ticks, boards.keyOf),
+    [board, ticks, boards]
+  )
+  /** Those of them to find builds for */
+  const selected = useMemo(() => {
+    const coming = running ? [...asked, ...now].map((own) => own.key) : []
+    const open = ticked.filter(
+      (own) =>
+        isOpen(own) && !leftOut.includes(own.key) && !coming.includes(own.key)
     )
+    // (the rotation as it is gets its builds with any of them)
+    const changes = open.filter((own) => own.key)
+    return changes.length ? changes : open
+  }, [ticked, leftOut, running, asked, now, isOpen])
+  const dropAsked = (isDropped: (own: BurstPlan) => boolean) => {
+    if (!run) return
+    const left = run.asked.filter((way) => {
+      const own = planOfWay(board, way)
+      return !!own && !isDropped(own)
+    })
+    if (left.length < run.asked.length) askFor(left)
   }
-  const pick = (next: Picked | undefined) => {
-    setPicked(next)
-    ask(
-      next &&
-        ('other' in next ? otherPlan(next.other) : board.planOf(next.choices))
-    )
+  const setNoTicks = () => {
+    setTicks(noTicks)
+    setLeftOut([])
   }
+
   const singles = board.plans
   const total = board.rows.reduce(
     (n, { cells }) =>
@@ -491,6 +557,16 @@ export function useBurstScenarios({
     1
   )
   const combined = known.filter((k) => singleKeys(k.plan).length > 1).length
+  /** What is left of a comparison of everything */
+  const rest = {
+    singles: singles.filter((own) => !builtOf(own)).length,
+    combinations: Math.max(
+      0,
+      total - (singles.length - memory.others.length) - combined
+    ),
+  }
+  const isSelection = !!run && !run.isAll
+  const goal = isSelection ? [asIs, ...asked.filter((own) => own.key)] : singles
   return {
     board,
     known,
@@ -501,8 +577,45 @@ export function useBurstScenarios({
     asIsBuilds: builtOf(asIs),
     /** What the player looks at: what they picked, else the best so far */
     plan,
-    isPicked: !!pickedPlan,
-    pick,
+    isPicked: !!looked,
+    /** Shows one of the plans, or the best so far */
+    pick: (own: BurstPlan | undefined) => {
+      setLook(
+        own && (isOther(own) ? { other: own.text } : { choices: own.choices })
+      )
+      if (!selected.length) setNoTicks()
+    },
+    /** How often each Burst may be used in the ways to compare, as ticked in the table */
+    ticks,
+    tick: (k: CharacterKey, cadence: number) => {
+      const next = toggledTick(ticks, k, cadence)
+      const every = lastTicked(next)
+      setTicks(next)
+      setLook(every && { every })
+      if (!every) setLeftOut([])
+    },
+    clearTicks: () => {
+      setNoTicks()
+      setLook(undefined)
+    },
+    /** The ways ticked that have no builds yet */
+    selected,
+    /** The player looks at one of the ways ticked, not at one of the list */
+    isSelecting: selected.length > 0 && !!look && 'every' in look,
+    /** Takes a way out of those ticked, or of those asked for */
+    leaveOut: (own: BurstPlan) => {
+      const isTicked = selected.some((p) => p.key === own.key)
+      const others = selected.filter((p) => p.key !== own.key)
+      if (!isTicked) dropAsked((p) => p.key === own.key)
+      else if (others.length) setLeftOut([...leftOut, own.key])
+      else setNoTicks()
+      if (own.key === plan.key)
+        setLook(
+          others.length ? wayOfPlan(others[others.length - 1]) : undefined
+        )
+    },
+    /** The ways asked for that have no builds yet */
+    waiting: run ? asked.filter((own) => own.key && !builtOf(own)) : noPlans,
     /** What everyone needs of Energy Recharge in a plan with the builds the rotation has (%) */
     quickEr: (own: BurstPlan) => quick?.get(own.key)?.er,
     /** The plans builds are being found for */
@@ -512,24 +625,41 @@ export function useBurstScenarios({
     ended,
     compared,
     progress: {
-      singles: singles.length,
-      found: singles.filter((p) => builtOf(p)).length,
-      combined,
+      /** What the comparison goes for: the ways asked for, or every change of one Burst */
+      ways: goal.length,
+      found: goal.filter((own) => builtOf(own)).length,
+      combined: isSelection ? 0 : combined,
       /** Combinations without builds yet */
-      left: Math.max(
-        0,
-        total - (singles.length - memory.others.length) - combined
-      ),
+      left: isSelection ? 0 : rest.combinations,
     },
-    compare: () =>
-      latest.current.begin(
-        true,
-        pickedPlan && !builtOf(pickedPlan) ? [asIs, pickedPlan] : [],
-        NEAR_BEST
-      ),
+    rest,
+    /** Finds builds for the ways ticked, else for the one looked at */
+    compare: () => {
+      const ways = selected.length
+        ? selected.map(wayOfPlan)
+        : look && isOpen(plan)
+          ? [look]
+          : []
+      if (!ways.length) return
+      latest.current.begin(false, ways)
+      setLook(ways.length > 1 ? undefined : ways[0])
+      setNoTicks()
+    },
+    /** …for every way that may be the best */
+    compareAll: () => {
+      latest.current.begin(true, [])
+      setLook(undefined)
+      setNoTicks()
+    },
     /** The next best combinations, however far behind they are expected */
-    compareMore: () => latest.current.begin(true, [], 1),
-    find: (own: BurstPlan) => ask(own, true),
+    compareMore: () => {
+      latest.current.begin(true, [], 1)
+      setLook(undefined)
+      setNoTicks()
+    },
+    /** What a comparison that was stopped was for; none: the rotation as it is */
+    resume: () =>
+      latest.current.begin(!!run?.isAll, run ? run.asked : [wayOfPlan(asIs)]),
     stop: () => {
       cancel()
       setRunning(false)
@@ -538,25 +668,36 @@ export function useBurstScenarios({
       setEnded('stopped')
     },
     setInstead: (k: CharacterKey, instead: string) => {
+      const { cells } = board.rows.find((r) => r.member.characterKey === k)!
+      const had = cells.filter((c) => c.plan && builtOf(c.plan))
       store.set({ instead: { ...store.get().instead, [k]: instead } })
-      const choice = picked && 'choices' in picked && picked.choices[k]
-      if (picked && choice)
-        setPicked({
-          choices: { ...picked.choices, [k]: { ...choice, instead } },
-        })
-      // (its row is compared again with it, once everything was)
-      if (ended === 'done') latest.current.begin(true, [], NEAR_BEST)
+      if (running || lastTicked(ticks)) return
+      // (what it had builds for is ticked again with this, the one looked at last)
+      const next = forSettings(store.get(), settings)
+      const { wayOf } = boards.boardOf(next)
+      const again = had.flatMap(({ cadence }) => {
+        const own = wayOf({ [k]: cadence })
+        return own && !boards.builtOf(next, own) ? [cadence] : []
+      })
+      if (!again.length) return
+      const shown = plan.choices[k]?.cadence
+      again.sort((a, b) => Number(a === shown) - Number(b === shown))
+      setTicks({ [k]: again })
+      setLook({ every: { [k]: again[again.length - 1] } })
     },
+    /** Compares another rotation too */
     addOther: (own: string) => {
       const { others } = store.get()
       if (!others.includes(own)) store.set({ others: [...others, own] })
-      setPicked({ other: own })
-      ask(otherPlan(own))
+      const way = { other: own }
+      setLook(way)
+      const next = planOfWay(board, way)
+      if (next && isOpen(next)) latest.current.begin(false, [way])
     },
     removeOther: (own: string) => {
       store.set({ others: store.get().others.filter((o) => o !== own) })
-      if (picked && 'other' in picked && picked.other === own)
-        setPicked(undefined)
+      dropAsked((p) => isOther(p) && p.text === own)
+      if (look && 'other' in look && look.other === own) setLook(undefined)
     },
     /** What plays best in Bursts' places, where that was tried and nothing else was picked */
     standIns:

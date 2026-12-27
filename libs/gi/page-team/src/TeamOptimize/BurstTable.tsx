@@ -3,13 +3,14 @@ import { singleKeys } from '@genshin-optimizer/engine/optimizers/rotation'
 import type { RotationMember } from '@genshin-optimizer/engine/sim'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { giTokens } from '@genshin-optimizer/gi/theme'
+import CheckBoxOutlineBlankRoundedIcon from '@mui/icons-material/CheckBoxOutlineBlankRounded'
+import CheckBoxRoundedIcon from '@mui/icons-material/CheckBoxRounded'
 import { alpha, Box, ButtonBase } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BurstInstead } from './BurstInstead'
 import { CadenceDots } from './BurstSchedule'
-import type { BurstBoard, BurstCell, BurstRow } from './burstBoard'
-import { isOther } from './burstBoard'
+import type { BurstBoard, BurstCell } from './burstBoard'
 import {
   cadenceText,
   cadenceTitle,
@@ -18,20 +19,47 @@ import {
   shownEr,
 } from './burstPlanView'
 import type { PlanBuilds } from './burstScenarioRun'
+import type { BurstTicks } from './burstSelection'
 import { formatDamage, formatGain } from './format'
 import { MemberAvatar } from './MemberAvatar'
 import { bloomInSx, workingSx } from './motion'
 import { laneColor } from './RotationTimeline'
 import { focusSx, hairline, numSx, quickSx, selectedSx, type } from './ui'
 
+/** A way's tick: to compare (`on`), asked for already, or neither */
+export function WayTick({
+  state,
+  size = 18,
+}: {
+  state: 'on' | 'asked' | 'off'
+  size?: number
+}) {
+  const Icon =
+    state === 'off' ? CheckBoxOutlineBlankRoundedIcon : CheckBoxRoundedIcon
+  return (
+    <Icon
+      aria-hidden
+      sx={{
+        fontSize: size,
+        display: 'block',
+        flexShrink: 0,
+        color: state === 'on' ? 'primary.main' : 'text.secondary',
+        opacity: state === 'off' ? 0.45 : 1,
+      }}
+    />
+  )
+}
+
 /**
- * How often each member's Burst may be used: a row each, a column per cadence. A cell is that one
- * change alone against the rotation as it is, and the Energy Recharge its member needs then; the
- * plan shown (`plan`) has its cells marked.
+ * How often each member's Burst may be used: a row each, a column per cadence. The cells ticked are
+ * what is compared: one per member and way, several of a member are ways of their own. A cell's
+ * figure is that one change alone against the rotation as it is, with the Energy Recharge its member
+ * needs then.
  */
 export function BurstTable({
   board,
-  plan,
+  ticks,
+  waiting,
   asIs,
   now,
   text,
@@ -41,11 +69,13 @@ export function BurstTable({
   disabled,
   builtOf,
   quickEr,
-  onPick,
+  onTick,
   onInstead,
 }: {
   board: BurstBoard
-  plan: BurstPlan
+  ticks: BurstTicks
+  /** The plans asked for that have no builds yet */
+  waiting: readonly BurstPlan[]
   /** The rotation's own builds */
   asIs?: PlanBuilds
   /** The plans builds are being found for */
@@ -60,7 +90,7 @@ export function BurstTable({
   quickEr: (
     plan: BurstPlan
   ) => Partial<Record<CharacterKey, number>> | undefined
-  onPick: (row: BurstRow, cell: BurstCell) => void
+  onTick: (characterKey: CharacterKey, cadence: number) => void
   onInstead: (characterKey: CharacterKey, instead: string) => void
 }) {
   const { t } = useTranslation('page_team')
@@ -69,6 +99,7 @@ export function BurstTable({
   const working = new Set(
     now.flatMap((own) => (own.key ? singleKeys(own) : ''))
   )
+  const asked = new Set(waiting.flatMap(singleKeys))
   const columns = {
     display: 'grid',
     gridTemplateColumns: isWide
@@ -111,15 +142,12 @@ export function BurstTable({
         ))}
       </Box>
       {rows.map((row) => {
-        const { characterKey, name, now: usual } = row.member
-        // (another rotation is none of its cells)
-        const shown = isOther(plan)
-          ? undefined
-          : (plan.choices[characterKey]?.cadence ?? usual)
+        const { characterKey, name } = row.member
+        const ticked = ticks[characterKey]
         return (
           <Box
             key={characterKey}
-            role="radiogroup"
+            role="group"
             aria-label={name}
             sx={{
               ...columns,
@@ -186,11 +214,12 @@ export function BurstTable({
                 builds={cell.plan && builtOf(cell.plan)}
                 asIs={asIs}
                 quickEr={cell.plan && quickEr(cell.plan)?.[characterKey]}
-                isPicked={cell.cadence === shown}
+                isTicked={!!ticked?.includes(cell.cadence)}
+                isAsked={!!cell.plan && asked.has(cell.plan.key)}
                 isWide={isWide}
                 isWorking={!!cell.plan && working.has(cell.plan.key)}
                 disabled={disabled}
-                onClick={() => onPick(row, cell)}
+                onClick={() => onTick(characterKey, cell.cadence)}
               />
             ))}
           </Box>
@@ -208,7 +237,8 @@ function Cell({
   builds,
   asIs,
   quickEr,
-  isPicked,
+  isTicked,
+  isAsked,
   isWide,
   isWorking,
   disabled,
@@ -222,7 +252,8 @@ function Cell({
   asIs?: PlanBuilds
   /** What it needs with the builds there are now (%) */
   quickEr?: number
-  isPicked: boolean
+  isTicked: boolean
+  isAsked: boolean
   isWide: boolean
   isWorking: boolean
   disabled?: boolean
@@ -231,7 +262,7 @@ function Cell({
   const { t } = useTranslation('page_team')
   const gain = gainOf(builds, asIs)
   const isGain = gain !== undefined && gain >= 5e-4
-  let figure: ReactNode = '–'
+  let figure: ReactNode
   let said = ''
   if (isNow) figure = said = t('teamOpt.bursts.now', 'Now')
   else if (builds?.short)
@@ -243,8 +274,13 @@ function Cell({
       gain === undefined
         ? formatDamage(builds.shown.dps, true)
         : formatGain(gain)
-  else if (!plan) said = t('teamOpt.bursts.notPlayable', 'Can’t be played')
+  else if (!plan) {
+    figure = '–'
+    said = t('teamOpt.bursts.notPlayable', 'Can’t be played')
+  }
   const isFigure = !isNow && !builds?.short && !builds?.failure && !!builds
+  // (a phone has no room for a tick beside words)
+  const beside = isWide || isNow || isFigure || !isTicked ? figure : undefined
   const found = builds?.er?.[characterKey]
   /** No builds have what this member needs in it: its own, else a teammate */
   const [who] = builds?.short?.[characterKey]
@@ -265,8 +301,8 @@ function Cell({
         : t('teamOpt.bursts.er', { defaultValue: '{{er}}% ER', er })
   return (
     <ButtonBase
-      role="radio"
-      aria-checked={isPicked}
+      role="checkbox"
+      aria-checked={isTicked}
       aria-busy={isWorking || undefined}
       aria-label={[
         `${name} ${cadenceText(t, cadence)}`,
@@ -295,14 +331,14 @@ function Cell({
         bgcolor: isGain
           ? alpha(theme.palette.success.main, 0.1)
           : alpha(giTokens.parchment, 0.025),
-        ...(isPicked && {
+        ...(isTicked && {
           ...selectedSx(theme),
           ...(isGain && { bgcolor: alpha(theme.palette.success.main, 0.16) }),
         }),
         '&:hover': {
           bgcolor: isGain
             ? alpha(theme.palette.success.main, 0.2)
-            : isPicked
+            : isTicked
               ? alpha(theme.palette.primary.main, 0.14)
               : alpha(giTokens.parchment, 0.06),
         },
@@ -314,6 +350,10 @@ function Cell({
         component="span"
         sx={{
           ...(said && !isNow && bloomInSx()),
+          minHeight: 18,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 0.375,
           fontSize: isFigure ? 14 : 12.5,
           fontWeight: isFigure ? 650 : 600,
           lineHeight: '18px',
@@ -323,10 +363,15 @@ function Cell({
             : isNow || isFigure
               ? 'text.primary'
               : 'text.secondary',
-          opacity: builds || isNow ? 1 : 0.6,
         }}
       >
-        {figure}
+        {(isTicked || !figure) && (
+          <WayTick
+            state={isTicked ? 'on' : isAsked ? 'asked' : 'off'}
+            size={beside ? 15 : 18}
+          />
+        )}
+        {beside}
       </Box>
       {!!erText && (
         <Box

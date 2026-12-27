@@ -67,6 +67,8 @@ export interface BurstBoard {
   combinations: (of?: readonly CharacterKey[]) => Iterable<BurstPlan>
   /** The rotation with these changes; undefined: it can't be played */
   planOf: (choices: BurstChoices) => BurstPlan | undefined
+  /** …with Bursts used this often, and played in their places what the board has there */
+  wayOf: (every: BurstEvery) => BurstPlan | undefined
   /** What each member's Burst does in a plan */
   burstsOf: (plan: BurstPlan) => BurstChoices
 }
@@ -207,27 +209,33 @@ function newBoard({
   ]
   const planOf = (choices: BurstChoices) =>
     burstPlan(rotation, members, choices)
+  const wayOf = (every: BurstEvery) => {
+    const plan = planOf(
+      Object.fromEntries(
+        (Object.entries(every) as [CharacterKey, number][]).map(
+          ([k, cadence]) => [
+            k,
+            {
+              cadence: cadence as BurstCadence,
+              instead: instead[k],
+            } satisfies BurstChoice,
+          ]
+        )
+      )
+    )
+    // (one that plays the same as another has that one's builds)
+    return plan && (singles.get(keyOf(plan)) ?? plan)
+  }
   const rows = members.map((member): BurstRow => {
     const { characterKey, now } = member
-    const own = instead[characterKey]
     return {
       member,
-      instead: own ?? member.instead,
+      instead: instead[characterKey] ?? member.instead,
       cells: cadences.map((cadence): BurstCell => {
         const isNow = cadence === now
         if (!isNow && !isCadence(cadence)) return { cadence, isNow }
-        const plan = planOf({
-          [characterKey]: {
-            cadence: cadence as BurstCadence,
-            instead: own,
-          } satisfies BurstChoice,
-        })
-        // (one that plays the same as another has that one's builds)
-        return {
-          cadence,
-          isNow: isNow && !plan?.key,
-          plan: plan && (singles.get(keyOf(plan)) ?? plan),
-        }
+        const plan = wayOf({ [characterKey]: cadence })
+        return { cadence, isNow: isNow && !plan?.key, plan }
       }),
     }
   })
@@ -253,6 +261,7 @@ function newBoard({
           )
         : all,
     planOf,
+    wayOf,
     burstsOf: ({ choices }) =>
       Object.fromEntries(
         members.map(({ characterKey: k, now, instead }) => [

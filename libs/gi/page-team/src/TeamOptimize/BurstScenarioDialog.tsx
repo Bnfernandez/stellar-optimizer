@@ -1,4 +1,5 @@
 import { CardThemed, ModalWrapper } from '@genshin-optimizer/common/ui'
+import type { BurstPlan } from '@genshin-optimizer/engine/optimizers/rotation'
 import { burstSchedule } from '@genshin-optimizer/engine/optimizers/rotation'
 import { rotationWords } from '@genshin-optimizer/engine/sim'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
@@ -8,14 +9,19 @@ import { useTranslation } from 'react-i18next'
 import { EnemyScopeContext } from '../Enemy/enemyScope'
 import { useAllowedSets } from './allowedSets'
 import { BurstOtherRotation } from './BurstOtherRotation'
-import type { PlanAction, PlanRole } from './BurstPlanCard'
-import { BurstPlanAction, BurstPlanCard, roleTitle } from './BurstPlanCard'
+import type { MainAction, PlanRole } from './BurstPlanCard'
+import {
+  BurstPlanAction,
+  BurstPlanCard,
+  compareText,
+  roleTitle,
+} from './BurstPlanCard'
+import type { OpenWay } from './BurstPlanList'
 import { BurstPlanList } from './BurstPlanList'
 import { SHOWN_ROTATIONS } from './BurstSchedule'
-import { BurstStatus } from './BurstStatus'
+import { BurstStatus, selectedText } from './BurstStatus'
 import { BurstTable } from './BurstTable'
-import type { BurstCell, BurstRow } from './burstBoard'
-import { isOther } from './burstBoard'
+import { isReadyPlan } from './burstBoard'
 import { everyOf, gainOf, gearRows, planBursts } from './burstPlanView'
 import type { PlanBuilds } from './burstScenarioRun'
 import { useFailureText } from './failureText'
@@ -46,8 +52,8 @@ type ScenarioDialogProps = BurstScenarioInput &
   BurstScenarioActions & { onClose: () => void }
 
 /**
- * A tab's Burst scenarios: how often each member's Burst is used, every way compared with builds of
- * its own, and the best (or the one picked) offered to use with them
+ * A tab's Burst scenarios: how often each member's Burst is used, the ways ticked (or all of them)
+ * compared with builds of their own, and the best (or the one picked) offered to use with them
  */
 export function BurstScenarioDialog(props: ScenarioDialogProps) {
   return (
@@ -83,6 +89,10 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
     ended,
     compared,
     progress,
+    rest,
+    selected,
+    waiting,
+    isSelecting,
     fightStart,
     opener,
     usedOf,
@@ -124,19 +134,18 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
 
   const isBest = compared && best?.plan.key === plan.key
   /** Every change of one Burst has builds */
-  const isComplete = !running && progress.found >= progress.singles
-  const role: PlanRole = !isBest
-    ? isPicked && plan.key
-      ? 'picked'
-      : 'yours'
-    : isComplete
-      ? plan.key
-        ? 'best'
-        : 'yoursBest'
-      : plan.key
-        ? 'bestSoFar'
-        : 'yours'
-  const isFinding = running && !builds
+  const isComplete = !running && !rest.singles
+  const role = ((): PlanRole => {
+    if (!isBest) return isPicked && plan.key ? 'picked' : 'yours'
+    if (running) return plan.key ? 'bestSoFar' : 'yours'
+    if (isComplete && plan.key) return 'best'
+    // (one alone is the best of nothing)
+    return known.filter(isReadyPlan).length > 1 ? 'bestOfThese' : 'yours'
+  })()
+  const isFinding =
+    running &&
+    !builds &&
+    (!plan.key || [...now, ...waiting].some((own) => own.key === plan.key))
   const used = builds && usedOf({ plan, builds })
   useTitlePrefix(
     running ? `⏳ ${progress.found + progress.combined}` : undefined
@@ -179,59 +188,109 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
       : known.find(({ builds }) => !builds.short && isOfSettings(builds))
           ?.builds.failure
     : asIsBuilds?.failure
-  const action = ((): PlanAction | undefined => {
-    if (isUsing) return 'using'
-    if (used) return 'use'
-    if (!builds || (problem && !plan.key))
-      return running ? 'finding' : 'compare'
-    if (plan.key) return undefined
-    if (!compared && !running) return 'compare'
-    // (its builds are the tab's: those found here are `used`)
-    return builds.short ? undefined : 'inUse'
-  })()
-  const onCell = ({ member }: BurstRow, { cadence }: BurstCell) => {
-    const own = board.rows.find((r) => r.member === member)
-    pick({
-      choices: {
-        ...plan.choices,
-        [member.characterKey]: {
-          cadence,
-          ...(own &&
-            own.instead !== member.instead && { instead: own.instead }),
-        },
-      } as typeof plan.choices,
-    })
+  /** The last comparison didn't get to all it was for: it was stopped, or something stops it */
+  const isUnfinished =
+    !!run &&
+    !running &&
+    !selected.length &&
+    (run.isAll ? !isComplete : waiting.length > 0)
+  /** The ways ticked, else the one looked at */
+  const ways = Math.max(1, selected.length)
+  const compareTicked: MainAction = {
+    label: compareText(t, ways),
+    onClick: scenarios.compare,
   }
-  const statusAction = running
-    ? { label: t('teamOpt.bursts.stop', 'Stop'), onClick: stop }
-    : problem || !compared
-      ? undefined
-      : !isComplete
-        ? {
-            label: t('teamOpt.bursts.continue', 'Continue'),
-            onClick: scenarios.compare,
-          }
-        : progress.left > 0
-          ? {
-              label: t('teamOpt.bursts.compareMore', 'More combinations'),
-              // (not by a click meant for Stop, as the comparison just ended)
-              onClick: () =>
-                Date.now() - (run?.end ?? 0) > 600 && scenarios.compareMore(),
-            }
-          : undefined
+  const compareAll: MainAction = {
+    label: t('teamOpt.bursts.compareAll', 'Compare all ways'),
+    onClick: scenarios.compareAll,
+  }
+  const goOn: MainAction = {
+    label:
+      ended === 'stopped'
+        ? t('teamOpt.bursts.continue', 'Continue')
+        : run?.isAll
+          ? compareAll.label
+          : compareText(t, waiting.length),
+    onClick: scenarios.resume,
+  }
+  const main = ((): MainAction | undefined => {
+    const label = plan.key
+      ? t('teamOpt.bursts.use', 'Use with builds')
+      : t('teamOpt.bursts.useBuilds', 'Use these builds')
+    if (isUsing) return { label, state: 'busy' }
+    if (isSelecting) return compareTicked
+    if (used) return { label, onClick: usePlan }
+    if (isFinding) return { label, state: 'off' }
+    if (plan.key) return builds ? undefined : compareTicked
+    // (its builds are the tab's: those found here are `used`)
+    if (builds && !builds.short && !problem && (compared || running))
+      return { label: t('teamOpt.search.inUse', 'In use'), state: 'done' }
+    if (running) return undefined
+    if (isUnfinished) return goOn
+    return builds?.short && compared && !problem ? undefined : compareAll
+  })()
+  /** What else can be done, beside what the comparison did */
+  const lineAction = ((): MainAction | undefined => {
+    if (running)
+      return { label: t('teamOpt.bursts.stop', 'Stop'), onClick: stop }
+    if (problem) return undefined
+    if (selected.length)
+      return main === compareTicked ? undefined : compareTicked
+    if (isUnfinished && main !== goOn && ended === 'stopped') return goOn
+    if (main === compareAll || (main === goOn && run?.isAll)) return undefined
+    if (!isComplete) return compareAll
+    return rest.combinations
+      ? {
+          label: t('teamOpt.bursts.compareMore', 'More combinations'),
+          onClick: scenarios.compareMore,
+        }
+      : undefined
+  })()
+  const onLineAction = () => {
+    // (a click meant for Stop, as the comparison just ended, starts nothing)
+    if (running || Date.now() - (run?.end ?? 0) > 600) lineAction?.onClick?.()
+  }
   const gain = plan.key ? gainOf(builds, asIsBuilds) : undefined
-  const isListed = compared && !problem
+  /** The ways without builds yet: those asked for, then those ticked */
+  const openWays = useMemo(() => {
+    const listed = new Set(known.map((own) => own.plan.key))
+    const going = new Set(now.map((own) => own.key))
+    const rows = (plans: readonly BurstPlan[], state: OpenWay['state']) =>
+      plans.flatMap((own): OpenWay[] =>
+        listed.has(own.key) ? [] : [{ plan: own, state }]
+      )
+    return [
+      ...rows(
+        waiting.filter((own) => going.has(own.key)),
+        'finding'
+      ),
+      // (what a stopped comparison left is not what the ticks compare)
+      ...(running || !selected.length
+        ? rows(
+            waiting.filter((own) => !going.has(own.key)),
+            running ? 'next' : 'stopped'
+          )
+        : []),
+      ...rows(selected, 'selected'),
+    ]
+  }, [known, now, waiting, selected, running])
+  const isListed = !problem && (compared || openWays.length > 0)
 
-  const mainButton = (
-    <BurstPlanAction
-      action={action}
-      isYours={!plan.key}
-      isWide={isSplit}
-      onCompare={scenarios.compare}
-      onFind={() => scenarios.find(plan)}
-      onUse={usePlan}
-    />
-  )
+  /**
+   * What a problem's button changes comes back as the tab's settings, and the problem is gone with
+   * the old ones: goes on with the new ones then, unless the problem's panel did
+   */
+  const again = useRef<() => void>()
+  useEffect(() => {
+    again.current?.()
+    again.current = undefined
+  }, [teamOpt])
+  const retry = () => {
+    again.current = undefined
+    scenarios.resume()
+  }
+
+  const mainButton = main && <BurstPlanAction {...main} isWide={isSplit} />
   const yours = (
     <YourRotation
       words={yourWords}
@@ -265,7 +324,7 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
           title={t('teamOpt.bursts.title', 'Burst scenarios')}
           info={t(
             'teamOpt.bursts.how',
-            'Each character’s Burst is tried every rotation, every 2nd, every 3rd and never, then the combinations that may beat them. Every one gets builds of its own, found as this tab finds them, with the Energy Recharge it needs: once you use it, the tab shows the same DPS. In the table, each percentage is that one change alone, against your rotation.'
+            'Tick how often each Burst is used, and only those ways are compared. Ticks of several characters go together. Several ticks of one character make several ways, and Now can be ticked too. Compare all ways tries every Burst every rotation, every 2nd, every 3rd and never, then the combinations that may beat them. Every way gets builds of its own with the Energy Recharge it needs, and once you use it, the tab shows the same DPS. In the table, each percentage is that one change alone, against your rotation.'
           )}
           onClose={onClose}
         />
@@ -297,7 +356,8 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
             <Box sx={{ ...pad, pt: 1.75, pb: 1.5, order: 1 }}>
               <BurstTable
                 board={board}
-                plan={plan}
+                ticks={scenarios.ticks}
+                waiting={waiting}
                 asIs={asIsBuilds}
                 now={now}
                 text={text}
@@ -307,7 +367,7 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
                 disabled={isUsing}
                 builtOf={builtOf}
                 quickEr={scenarios.quickEr}
-                onPick={onCell}
+                onTick={scenarios.tick}
                 onInstead={scenarios.setInstead}
               />
               <Box
@@ -352,10 +412,17 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
                     now={now}
                     ended={ended}
                     progress={progress}
-                    compared={known.length}
+                    compared={known.filter((own) => own.plan.key).length}
+                    isYoursFound={!!asIsBuilds}
+                    selected={selected.length}
                     names={names}
                     isWide={isWide}
-                    action={isUsing ? undefined : statusAction}
+                    action={
+                      isUsing || !lineAction
+                        ? undefined
+                        : { label: lineAction.label, onClick: onLineAction }
+                    }
+                    onClear={scenarios.clearTicks}
                   />
                 )}
                 {problem && !running && (
@@ -363,11 +430,14 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
                     failure={problem}
                     teamData={undefined}
                     teamOpt={teamOpt}
-                    setTeamOpt={setTeamOpt}
+                    setTeamOpt={(change) => {
+                      again.current = scenarios.resume
+                      setTeamOpt(change)
+                    }}
                     automaticEr
                     allowedSets={allowedSets}
                     teamId={teamId}
-                    onRetry={scenarios.compare}
+                    onRetry={retry}
                   />
                 )}
               </Box>
@@ -375,21 +445,24 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
             <Box sx={{ ...pad, pb: 2, order: 3 }}>
               <BurstOtherRotation
                 title={
-                  !isListed
-                    ? !problem &&
-                      t(
-                        'teamOpt.bursts.listedHere',
-                        'The best ways will be listed here'
-                      )
-                    : isTeam
-                      ? t(
-                          'teamOpt.bursts.rankedTeam',
-                          'Best first, each with its own builds'
-                        )
-                      : t(
-                          'teamOpt.bursts.rankedKqm',
-                          'Best first, each with its own KQM builds'
-                        )
+                  problem
+                    ? undefined
+                    : compared
+                      ? isTeam
+                        ? t(
+                            'teamOpt.bursts.rankedTeam',
+                            'Best first, each with its own builds'
+                          )
+                        : t(
+                            'teamOpt.bursts.rankedKqm',
+                            'Best first, each with its own KQM builds'
+                          )
+                      : openWays.length
+                        ? t('teamOpt.bursts.waysToCompare', 'Ways to compare')
+                        : t(
+                            'teamOpt.bursts.listedHere',
+                            'The ways you compare are listed here'
+                          )
                 }
                 from={plan.text}
                 names={names}
@@ -399,20 +472,18 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
               {isListed && (
                 <BurstPlanList
                   known={known}
+                  open={openWays}
                   asIs={asIsBuilds}
                   shown={plan.key}
                   names={names}
                   isWide={isWide}
                   running={running}
                   disabled={isUsing}
-                  onPick={(own) =>
-                    pick(
-                      isOther(own)
-                        ? { other: own.text }
-                        : { choices: own.choices }
-                    )
-                  }
+                  onPick={pick}
                   onRemove={scenarios.removeOther}
+                  onLeaveOut={
+                    running && run?.isAll ? undefined : scenarios.leaveOut
+                  }
                 />
               )}
             </Box>
@@ -491,7 +562,9 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
           >
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography noWrap sx={{ ...type.label, fontSize: 12 }}>
-                {roleTitle(t, role)}
+                {main === compareTicked && ways > 1
+                  ? selectedText(t, ways)
+                  : roleTitle(t, role)}
               </Typography>
               {builds?.shown && !builds.short && (
                 <Typography

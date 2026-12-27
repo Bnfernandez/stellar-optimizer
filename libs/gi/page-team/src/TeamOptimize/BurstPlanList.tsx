@@ -4,8 +4,10 @@ import { rotationWords } from '@genshin-optimizer/engine/sim'
 import { giTokens } from '@genshin-optimizer/gi/theme'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import { alpha, Box, Button, ButtonBase, IconButton } from '@mui/material'
+import type { ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { WayTick } from './BurstTable'
 import type { KnownPlan } from './burstBoard'
 import { isOther, isReadyPlan } from './burstBoard'
 import {
@@ -18,6 +20,7 @@ import {
 import type { PlanBuilds } from './burstScenarioRun'
 import { formatGain, formatRateFull } from './format'
 import { MemberAvatar } from './MemberAvatar'
+import { workingSx } from './motion'
 import { mono } from './RotationInline'
 import { cutSx, RotationView, useListMotion } from './RotationSearchRows'
 import { focusSx, hairline, numSx, quickSx, selectedSx, tokens } from './ui'
@@ -102,9 +105,19 @@ export function PlanChanges({
   )
 }
 
-/** Every plan with builds of its own, the best first: picking one shows it */
+/** A way that is to be compared and has no builds yet */
+export interface OpenWay {
+  plan: BurstPlan
+  state: 'selected' | 'finding' | 'next' | 'stopped'
+}
+
+/**
+ * Every plan with builds of its own, the best first, then the ways to compare next: picking one
+ * shows it
+ */
 export function BurstPlanList({
   known,
+  open,
   asIs,
   shown,
   names,
@@ -113,8 +126,10 @@ export function BurstPlanList({
   disabled,
   onPick,
   onRemove,
+  onLeaveOut,
 }: {
   known: readonly KnownPlan[]
+  open: readonly OpenWay[]
   /** The rotation's own builds: what the others are compared with */
   asIs?: PlanBuilds
   /** The plan looked at (`BurstPlan.key`) */
@@ -127,6 +142,8 @@ export function BurstPlanList({
   onPick: (plan: BurstPlan) => void
   /** Takes another rotation out again */
   onRemove: (text: string) => void
+  /** Takes a way out of those to compare; undefined: everything is compared */
+  onLeaveOut?: (plan: BurstPlan) => void
 }) {
   const { t } = useTranslation('page_team')
   const [isAll, setAll] = useState(false)
@@ -142,8 +159,12 @@ export function BurstPlanList({
     isListed(own, i) ? [{ own, rank: i + 1 }] : []
   )
   const hidden = known.filter((own, i) => !isListed(own, i))
+  const next = open.slice(0, SHOWN)
   const list = useRef<HTMLDivElement>(null)
-  useListMotion(list, rows.map(({ own }) => own.plan.key).join('\n'))
+  useListMotion(
+    list,
+    [...rows.map(({ own }) => own), ...next].map((o) => o.plan.key).join('\n')
+  )
   return (
     <Box>
       <Box
@@ -168,7 +189,36 @@ export function BurstPlanList({
             }
           />
         ))}
+        {next.map(({ plan, state }) => (
+          <OpenRow
+            key={plan.key}
+            plan={plan}
+            state={state}
+            isShown={plan.key === shown}
+            names={names}
+            isWide={isWide}
+            disabled={disabled}
+            onPick={() => onPick(plan)}
+            onLeaveOut={onLeaveOut && (() => onLeaveOut(plan))}
+          />
+        ))}
       </Box>
+      {open.length > next.length && (
+        <Box
+          sx={{
+            ...numSx,
+            px: 1,
+            py: 0.75,
+            fontSize: 12.5,
+            color: 'text.secondary',
+          }}
+        >
+          {t('teamOpt.bursts.moreOpen', {
+            defaultValue: 'and {{count}} more',
+            count: open.length - next.length,
+          })}
+        </Box>
+      )}
       {!!hidden.length && (
         <Button
           size="small"
@@ -188,6 +238,170 @@ export function BurstPlanList({
         </Button>
       )}
     </Box>
+  )
+}
+
+/** The frame of a row of the list: what it shows, picked by a click, and a cross at its end */
+function ListRow({
+  id,
+  isShown,
+  label,
+  disabled,
+  columns,
+  isWide,
+  onPick,
+  cross,
+  children,
+}: {
+  /** `BurstPlan.key` */
+  id: string
+  isShown: boolean
+  label: string
+  disabled?: boolean
+  columns: string
+  isWide: boolean
+  onPick: () => void
+  cross?: { label: string; onClick: () => void }
+  children: ReactNode
+}) {
+  return (
+    <Box
+      data-key={id || 'yours'}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        borderTop: hairline,
+        '&:first-of-type': { borderTopColor: 'transparent' },
+      }}
+    >
+      <ButtonBase
+        role="radio"
+        aria-checked={isShown}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onPick}
+        sx={(theme) => ({
+          ...quickSx,
+          ...focusSx,
+          ...numSx,
+          flexGrow: 1,
+          minWidth: 0,
+          my: 0.25,
+          minHeight: 40,
+          px: 1,
+          py: 0.5,
+          display: 'grid',
+          gridTemplateColumns: columns,
+          columnGap: isWide ? 1.25 : 1,
+          alignItems: 'center',
+          textAlign: 'left',
+          borderRadius: tokens.radius.inset,
+          ...(isShown && selectedSx(theme)),
+          '&:hover': {
+            bgcolor: isShown
+              ? alpha(theme.palette.primary.main, 0.14)
+              : alpha(giTokens.parchment, 0.035),
+          },
+        })}
+      >
+        {children}
+      </ButtonBase>
+      {cross && (
+        <IconButton
+          size="small"
+          disabled={disabled}
+          onClick={cross.onClick}
+          aria-label={cross.label}
+          sx={{ ml: 0.25, color: 'text.secondary' }}
+        >
+          <CloseRoundedIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      )}
+    </Box>
+  )
+}
+
+/** What a plan is: the Bursts it changes, or the other rotation it plays */
+function PlanWords({
+  plan,
+  names,
+  isWide,
+}: {
+  plan: BurstPlan
+  names: readonly RotationMember[]
+  isWide: boolean
+}) {
+  const steps = useMemo(
+    () => (isOther(plan) ? rotationWords(plan.text, names) : undefined),
+    [plan, names]
+  )
+  return steps ? (
+    <Box sx={cutSx}>
+      <RotationView steps={steps} compact small oneLine />
+    </Box>
+  ) : (
+    <PlanChanges plan={plan} names={names} withNames={isWide} />
+  )
+}
+
+/** A way to compare, before it has builds */
+function OpenRow({
+  plan,
+  state,
+  isShown,
+  names,
+  isWide,
+  disabled,
+  onPick,
+  onLeaveOut,
+}: OpenWay & {
+  isShown: boolean
+  names: readonly RotationMember[]
+  isWide: boolean
+  disabled?: boolean
+  onPick: () => void
+  onLeaveOut?: () => void
+}) {
+  const { t } = useTranslation('page_team')
+  const text = {
+    selected: t('teamOpt.bursts.waySelected', 'Selected'),
+    finding: t('teamOpt.bursts.findingBuilds', 'Finding builds'),
+    next: t('teamOpt.bursts.wayNext', 'Next'),
+    stopped: t('teamOpt.bursts.wayStopped', 'Not compared'),
+  }[state]
+  return (
+    <ListRow
+      id={plan.key}
+      isShown={isShown}
+      label={`${planText(t, plan, names)}, ${text}`}
+      disabled={disabled}
+      columns={isWide ? '20px minmax(0, 1fr) auto' : '18px minmax(0, 1fr) auto'}
+      isWide={isWide}
+      onPick={onPick}
+      cross={
+        onLeaveOut && {
+          label: t('teamOpt.bursts.leaveOut', 'Leave this way out'),
+          onClick: onLeaveOut,
+        }
+      }
+    >
+      <WayTick state={state === 'selected' ? 'on' : 'asked'} size={16} />
+      <PlanWords plan={plan} names={names} isWide={isWide} />
+      <Box
+        component="span"
+        sx={{
+          ...(state === 'finding' && workingSx),
+          px: 0.5,
+          borderRadius: 0.75,
+          fontSize: 12.5,
+          lineHeight: '20px',
+          whiteSpace: 'nowrap',
+          color: 'text.secondary',
+        }}
+      >
+        {text}
+      </Box>
+    </ListRow>
   )
 }
 
@@ -213,10 +427,6 @@ function PlanRow({
   onRemove?: () => void
 }) {
   const { t } = useTranslation('page_team')
-  const steps = useMemo(
-    () => (isOther(plan) ? rotationWords(plan.text, names) : undefined),
-    [plan, names]
-  )
   const isYours = !plan.key
   const gain = isYours ? undefined : gainOf(builds, asIs)
   const isCounted = !!builds.shown && !builds.short
@@ -231,137 +441,98 @@ function PlanRow({
     ? t('teamOpt.bursts.outOfReach', 'Out of reach')
     : t('teamOpt.bursts.noBuilds', 'No builds')
   return (
-    <Box
-      data-key={plan.key || 'yours'}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        borderTop: hairline,
-        '&:first-of-type': { borderTopColor: 'transparent' },
-      }}
+    <ListRow
+      id={plan.key}
+      isShown={isShown}
+      label={[
+        planText(t, plan, names),
+        dps ? `${dps} DPS` : nothing,
+        needs,
+        note,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      disabled={disabled}
+      columns={
+        !isWide
+          ? '18px minmax(0, 1fr) auto'
+          : isCounted
+            ? '20px minmax(0, 1fr) 44px 92px 52px'
+            : '20px auto minmax(0, 1fr)'
+      }
+      isWide={isWide}
+      onPick={onPick}
+      cross={
+        onRemove && {
+          label: t('teamOpt.bursts.removeOther', 'Remove this rotation'),
+          onClick: onRemove,
+        }
+      }
     >
-      <ButtonBase
-        role="radio"
-        aria-checked={isShown}
-        aria-label={[
-          planText(t, plan, names),
-          dps ? `${dps} DPS` : nothing,
-          needs,
-          note,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        disabled={disabled}
-        onClick={onPick}
-        sx={(theme) => ({
-          ...quickSx,
-          ...focusSx,
-          ...numSx,
-          flexGrow: 1,
-          minWidth: 0,
-          my: 0.25,
-          minHeight: 40,
-          px: 1,
-          py: 0.5,
-          display: 'grid',
-          gridTemplateColumns: !isWide
-            ? '18px minmax(0, 1fr) auto'
-            : isCounted
-              ? '20px minmax(0, 1fr) 44px 92px 52px'
-              : '20px auto minmax(0, 1fr)',
-          columnGap: isWide ? 1.25 : 1,
-          alignItems: 'center',
-          textAlign: 'left',
-          borderRadius: tokens.radius.inset,
-          ...(isShown && selectedSx(theme)),
-          '&:hover': {
-            bgcolor: isShown
-              ? alpha(theme.palette.primary.main, 0.14)
-              : alpha(giTokens.parchment, 0.035),
-          },
-        })}
+      <Box
+        component="span"
+        sx={{ fontSize: 12.5, fontWeight: 600, color: 'text.secondary' }}
       >
+        {rank ?? '–'}
+      </Box>
+      <PlanWords plan={plan} names={names} isWide={isWide} />
+      {isWide && isCounted && (
         <Box
           component="span"
-          sx={{ fontSize: 12.5, fontWeight: 600, color: 'text.secondary' }}
+          sx={{ fontSize: 12, textAlign: 'right', color: 'text.secondary' }}
         >
-          {rank ?? '–'}
+          {builds.shown?.time.toFixed(1)} s
         </Box>
-        {steps ? (
-          <Box sx={cutSx}>
-            <RotationView steps={steps} compact small oneLine />
-          </Box>
-        ) : (
-          <PlanChanges plan={plan} names={names} withNames={isWide} />
-        )}
-        {isWide && isCounted && (
-          <Box
-            component="span"
-            sx={{ fontSize: 12, textAlign: 'right', color: 'text.secondary' }}
-          >
-            {builds.shown?.time.toFixed(1)} s
-          </Box>
-        )}
-        {isCounted ? (
-          <Box
-            component="span"
-            sx={{
-              display: isWide ? 'contents' : 'grid',
-              textAlign: 'right',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <Box component="span" sx={{ fontSize: 13.5, fontWeight: 600 }}>
-              {dps}
-              <Box
-                component="span"
-                sx={{ fontSize: 11, fontWeight: 400, color: 'text.secondary' }}
-              >
-                {' '}
-                DPS
-              </Box>
-            </Box>
+      )}
+      {isCounted ? (
+        <Box
+          component="span"
+          sx={{
+            display: isWide ? 'contents' : 'grid',
+            textAlign: 'right',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <Box component="span" sx={{ fontSize: 13.5, fontWeight: 600 }}>
+            {dps}
             <Box
               component="span"
-              sx={{
-                fontSize: isWide ? 13.5 : 12.5,
-                fontWeight: isYours ? 500 : 650,
-                color:
-                  gain !== undefined && gain >= 5e-4
-                    ? 'success.main'
-                    : 'text.secondary',
-              }}
+              sx={{ fontSize: 11, fontWeight: 400, color: 'text.secondary' }}
             >
-              {note}
+              {' '}
+              DPS
             </Box>
           </Box>
-        ) : (
           <Box
             component="span"
-            title={isWide ? needs : undefined}
             sx={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              textAlign: 'right',
-              fontSize: 12.5,
-              color: 'text.secondary',
+              fontSize: isWide ? 13.5 : 12.5,
+              fontWeight: isYours ? 500 : 650,
+              color:
+                gain !== undefined && gain >= 5e-4
+                  ? 'success.main'
+                  : 'text.secondary',
             }}
           >
-            {[nothing, isWide && needs].filter(Boolean).join(': ')}
+            {note}
           </Box>
-        )}
-      </ButtonBase>
-      {onRemove && (
-        <IconButton
-          size="small"
-          onClick={onRemove}
-          aria-label={t('teamOpt.bursts.removeOther', 'Remove this rotation')}
-          sx={{ ml: 0.25, color: 'text.secondary' }}
+        </Box>
+      ) : (
+        <Box
+          component="span"
+          title={isWide ? needs : undefined}
+          sx={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            textAlign: 'right',
+            fontSize: 12.5,
+            color: 'text.secondary',
+          }}
         >
-          <CloseRoundedIcon sx={{ fontSize: 16 }} />
-        </IconButton>
+          {[nothing, isWide && needs].filter(Boolean).join(': ')}
+        </Box>
       )}
-    </Box>
+    </ListRow>
   )
 }

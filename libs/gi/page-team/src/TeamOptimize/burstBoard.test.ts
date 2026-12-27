@@ -170,16 +170,35 @@ describe('burstBoards: a rotation’s Burst plans as they are known now', () => 
 })
 
 describe('burstMemory', () => {
-  it('keeps the newest builds, for one tab’s settings at a time', () => {
+  it('keeps builds for one tab’s settings at a time', () => {
     const store = burstStore('team', 'team')
     const entry = { builds: buildsOf(1), bursts: {} }
-    for (let i = 0; i < 70; i++) store.keep('a', `${i}`, entry)
-    expect(store.get().built.size).toBe(60)
-    expect(store.get().built.has('9')).toBe(false)
-    expect(store.get().built.has('69')).toBe(true)
-    store.keep('b', 'x', entry)
-    expect([...store.get().built.keys()]).toEqual(['x'])
+    store.keep('a', 'x', entry)
+    store.keep('a', 'y', entry)
+    expect([...store.get().built.keys()]).toEqual(['x', 'y'])
+    store.keep('b', 'z', entry)
+    expect([...store.get().built.keys()]).toEqual(['z'])
     expect(burstStore('kqm', 'team').get().built.size).toBe(0)
+  })
+
+  it('lets go of the oldest builds before a comparison only, never of the rotation’s own', () => {
+    const store = burstStore('team', 'team')
+    const entry = { builds: buildsOf(1), bursts: {} }
+    const failed = {
+      builds: { failure: { type: 'unplayable' as const } },
+      bursts: {},
+    }
+    store.keep('a', 'own', entry)
+    store.keep('a', 'failed', failed)
+    for (let i = 0; i < 310; i++) store.keep('a', `${i}`, entry)
+    expect(store.get().built.size).toBe(312)
+    store.makeRoom('own', (builds) => !!builds.failure)
+    const { built } = store.get()
+    expect(built.size).toBe(300)
+    expect([...built.keys()].slice(0, 2)).toEqual(['own', '11'])
+    expect(built.has('309')).toBe(true)
+    store.makeRoom('own', (builds) => !!builds.failure)
+    expect(store.get().built).toBe(built)
   })
 
   it('goes on with settings that using a rotation changed, until that is undone', () => {
