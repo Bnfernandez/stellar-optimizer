@@ -140,8 +140,6 @@ export function createTeamSteps(
       ),
     }
   }
-  /** Per member, its minimums at its last step: for each, the weapon that got closest to it */
-  const minimumNotes = new Map<CharacterKey, Map<string, TeamOptShortfall>>()
   /** `notes` with `constraints`' ceilings (`most`) where they come closer to what they need */
   const noteMinimums = (
     notes: Map<string, TeamOptShortfall>,
@@ -677,7 +675,6 @@ export function createTeamSteps(
     exchangeIn,
     isFull,
     mayUse,
-    minimumNotes,
     minimumsIn,
     noteMinimums,
     outsideSetRules,
