@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.123.0",
+    "date": "2026-12-27",
+    "new": [
+      "Player skill shows how long your rotation takes at Pro, Normal and Casual, so you can pick the time closest to your own. It also says which actions no longer fit at a level because a stance or Burst ends first."
+    ],
+    "improved": [
+      "Normal and Casual are closer to how people really press. Attacks mostly stay on time, because the game keeps a press that comes a little early. Skills, Bursts, dashes and swaps come a few frames late, cancels and the first press after a swap later, and going back and forth between two buttons the latest. What then comes too late is skipped. Results at these two levels change; Pro plays as before.",
+      "Search rotations at Normal or Casual finds rotations you can play at that pace."
+    ]
+  },
+  {
     "version": "1.122.0",
     "date": "2026-12-27",
     "new": [

@@ -4,6 +4,17 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.123.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.123.0) (2026-12-27)
+
+### New
+
+- Player skill shows how long your rotation takes at Pro, Normal and Casual, so you can pick the time closest to your own. It also says which actions no longer fit at a level because a stance or Burst ends first.
+
+### Improved
+
+- Normal and Casual are closer to how people really press. Attacks mostly stay on time, because the game keeps a press that comes a little early. Skills, Bursts, dashes and swaps come a few frames late, cancels and the first press after a swap later, and going back and forth between two buttons the latest. What then comes too late is skipped. Results at these two levels change; Pro plays as before.
+- Search rotations at Normal or Casual finds rotations you can play at that pace.
+
 ## [v1.122.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.122.0) (2026-12-27)
 
 ### New
