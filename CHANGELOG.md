@@ -4,6 +4,21 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.125.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.0) (2026-12-27)
+
+### Improved
+
+- Buffs you set by hand, under Team buffs or with the Team tab’s switches, count on all of a character’s own pages: Overview, Talents, Optimize and Improve. Team DPS, Team optimize and KQM still time every buff from your rotation.
+- A character’s Overview and Talents say which buffs their numbers have, and Change buffs beside it sets them.
+- A buff that only part of a character’s hits have says for how many of them it is on or off. One with a number that changes from hit to hit, as many stacks do, counts by its average.
+- A Polestar Field is one for the whole team: set any part of it by hand and every character counts as inside it. The Team tab shows for each of them whether they are.
+- Improve has Team buffs among its options.
+
+### Fixed
+
+- Team buffs left out some characters’ own buffs, as for being inside a Polestar Field.
+- The rotation’s notes say by how much a character came too late for a summon that ran out.
+
 ## [v1.124.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.124.0) (2026-12-27)
 
 ### New
