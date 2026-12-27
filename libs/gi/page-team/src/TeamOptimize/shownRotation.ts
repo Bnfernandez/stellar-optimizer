@@ -12,6 +12,31 @@ export const rotationTurns = (text: string | undefined) =>
     .map((turn) => turn.replace(/^>\s*/, '').trim())
     .filter(Boolean)
 
+/**
+ * A rotation's first one as it is told apart from it: what it is called, and its text as it was
+ * typed (without what only repeats the rotation after a setup). Absent: the fight starts with the
+ * rotation itself
+ */
+export function shownFirst(
+  text: string,
+  opener: string,
+  names: readonly RotationMember[],
+  t: TFunction
+): { label: string; text: string } | undefined {
+  const first = text.trim()
+    ? firstTold(opener, rotationWords(text, names), names)
+    : undefined
+  if (!first) return undefined
+  const isWhole = first.steps.length >= rotationWords(opener, names).length
+  return {
+    label:
+      first.kind === 'setup'
+        ? t('page_team:teamOpt.search.firstSetup', 'Setup')
+        : t('page_team:teamOpt.search.firstRotation', 'First rotation'),
+    text: isWhole ? opener : wordsRotationText(first.steps),
+  }
+}
+
 /** A tab's written rotation as a sheet or picture shows it */
 export interface ShownRotation {
   turns: string[]
@@ -38,21 +63,11 @@ export function shownRotation(
         turn
       )
     )
-  const turns = turnsOf(text)
-  const first = turns.length
-    ? firstTold(opener, rotationWords(text, names), names)
-    : undefined
-  if (!first) return { turns }
-  // (as it was typed, but for what only repeats the rotation after a setup)
-  const isWhole = first.steps.length >= rotationWords(opener, names).length
+  const first = shownFirst(text, opener, names, t)
   return {
-    turns,
-    opener: {
-      label:
-        first.kind === 'setup'
-          ? t('page_team:teamOpt.search.firstSetup', 'Setup')
-          : t('page_team:teamOpt.search.firstRotation', 'First rotation'),
-      turns: turnsOf(isWhole ? opener : wordsRotationText(first.steps)),
-    },
+    turns: turnsOf(text),
+    ...(first && {
+      opener: { label: first.label, turns: turnsOf(first.text) },
+    }),
   }
 }

@@ -25,6 +25,7 @@ import type {
   RotationPlayed,
 } from './rotationSearchSource'
 import { kqmBuilds, teamBuilds } from './rotationSearchSource'
+import { searchSettings } from './rotationSearchStart'
 import {
   copyRotationToKqm,
   draftKey,
@@ -40,7 +41,6 @@ import {
 } from './rotationStore'
 import { runSettingsChanged } from './runCurrent'
 import { kqmRunCurrent, startKqmRun } from './useKqmRun'
-import { searchSettings } from './useRotationSearch'
 import { kqmRotationSetUp, kqmRunTeamOpt } from './useTeamOpt'
 
 const WEAPONS = ['AmenomaKageuchi', 'FavoniusLance']

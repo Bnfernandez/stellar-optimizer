@@ -28,7 +28,7 @@ import {
   teamRotationRun,
   teamSearchSource,
 } from './rotationSearchSource'
-import { searchSettings } from './useRotationSearch'
+import { searchSettings } from './rotationSearchStart'
 
 const makeTeam = () => {
   const database = new ArtCharDatabase(1, new SandboxStorage({}))

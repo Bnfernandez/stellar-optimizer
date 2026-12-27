@@ -239,6 +239,8 @@ export function KqmShareMenu({
             },
           },
           arrow: { sx: { color: 'background.paper' } },
+          // (under any window or panel open over the page)
+          popper: { sx: { zIndex: 'speedDial' } },
         }}
       >
         {/* the results' main action after a run: a gold pill, larger than the rest */}
