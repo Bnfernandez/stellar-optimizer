@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.125.4](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.4) (2026-12-27)
+
+### Fixed
+
+- Search rotations works for a main DPS whose Skill attacks by itself while they stay on the field: they are found as the main DPS, their turn is a stay in the Skill instead of attack combos, and Tweak yours is there for the rotation you wrote.
+
 ## [v1.125.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.2) (2026-12-27)
 
 ### Improved

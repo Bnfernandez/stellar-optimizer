@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.125.4",
+    "date": "2026-12-27",
+    "fixed": [
+      "Search rotations works for a main DPS whose Skill attacks by itself while they stay on the field: they are found as the main DPS, their turn is a stay in the Skill instead of attack combos, and Tweak yours is there for the rotation you wrote."
+    ]
+  },
+  {
     "version": "1.125.3",
     "date": "2026-12-27"
   },
