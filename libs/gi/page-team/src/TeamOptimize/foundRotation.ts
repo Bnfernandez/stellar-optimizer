@@ -29,7 +29,6 @@ import {
   rotationIdOf,
   saveDrafts,
   savedPlayedRotationKey,
-  savedTimingOf,
   setWrittenRotation,
   writeStored,
 } from './rotationStore'
@@ -244,13 +243,10 @@ export async function applyFoundRotation({
   const putBack = keepTab(database, teamId)
   const settings = usedSettings(saved, opener)
   const burstsKey = burstSettingsKey(database, teamId, tab, settings)
-  const rid = rotationIdOf(teamId, kqm)
-  const timing = JSON.stringify(settings.timing)
-  setWrittenRotation(database, rid, {
+  setWrittenRotation(database, rotationIdOf(teamId, kqm), {
     text,
     opener: settings.opener,
-    // (left as it is stored where it is the same: a KQM version shares it with its family)
-    ...(timing !== JSON.stringify(savedTimingOf(database, rid)) && { timing }),
+    timing: JSON.stringify(settings.timing),
   })
   writeStored(database, frameDataKey, JSON.stringify(settings.frameData))
   // (before it is played: its Bursts are played as often as this counts them)

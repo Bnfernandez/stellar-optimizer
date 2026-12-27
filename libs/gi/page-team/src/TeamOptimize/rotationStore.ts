@@ -143,6 +143,13 @@ export function savedTimingOf(database: Database, rid: string) {
   return parseTiming(readStored(database, timingKey(rid)))
 }
 
+/** A timing with no settings, as a rotation played saves it */
+export const NO_TIMING = JSON.stringify(parseTiming(null))
+
+/** The rotation's timing as saved: none saved is `NO_TIMING` too */
+export const savedTimingText = (database: Database, rid: string) =>
+  readStored(database, timingKey(rid)) || NO_TIMING
+
 /**
  * The rotation a tab's run plays (KQM's, or Team optimize's with `kqm` off), as
  * `savedPlayedRotationKey`: none when the tab's attacks were changed by hand since it was played

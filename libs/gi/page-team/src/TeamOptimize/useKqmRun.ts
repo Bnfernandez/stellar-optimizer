@@ -38,9 +38,9 @@ import {
 import { useTranslation } from 'react-i18next'
 import { kqmEnemyTeam } from '../Enemy/enemyScope'
 import { kqmExactDps } from './kqmDps'
-import { kqmSharedKey } from './kqmVersions'
+import { familyTiming, kqmSharedKey } from './kqmVersions'
 import { kqmRotationReplay, kqmRotationReplayOptions } from './rotationReplay'
-import { attacksPrint, runPlayedRotationKey } from './rotationStore'
+import { attacksPrint, NO_TIMING, runPlayedRotationKey } from './rotationStore'
 import type { RunFailure } from './runFailure'
 import { runFailureOf } from './runFailure'
 import {
@@ -801,7 +801,9 @@ export function kqmSetupKey(
   teamId: string,
   teamOpt = kqmRunTeamOpt(database.teams.get(teamId)?.teamOpt),
   /** As runs kept it once: with these settings, and with the members in their order */
-  once?: Record<string, unknown>
+  once?: Record<string, unknown>,
+  /** Another text for the timing its family shares */
+  timing?: string
 ) {
   const team = database.teams.get(teamId)
   const roster = teamRoster(database, teamId)
@@ -819,7 +821,7 @@ export function kqmSetupKey(
         kqm: teamOpt.kqm && { ...teamOpt.kqm, ...once },
       }),
       attacksPrint(teamOpt.attacks),
-      kqmSharedKey(database, teamId, once),
+      kqmSharedKey(database, teamId, once, timing),
       runPlayedRotationKey(database, teamId),
       team ? runEnemyKey(kqmEnemyTeam(team)) : '',
       once ? roster : unorderedRoster(roster),
@@ -834,10 +836,15 @@ export function kqmSetupKey(
  */
 const ONCE = [{}, { fullSearch: true }]
 
-const isSetupKey = (database: ArtCharDatabase, teamId: string, key: string) =>
-  [undefined, ...ONCE].some(
-    (once) => key === kqmSetupKey(database, teamId, undefined, once)
-  )
+const isSetupKey = (database: ArtCharDatabase, teamId: string, key: string) => {
+  const isKey = (once?: Record<string, unknown>, timing?: string) =>
+    key === kqmSetupKey(database, teamId, undefined, once, timing)
+  if ([undefined, ...ONCE].some((once) => isKey(once))) return true
+  // (a timing without settings has two texts: none is saved until a rotation is played)
+  const timing = familyTiming(database, teamId)
+  if (timing && timing !== NO_TIMING) return false
+  return isKey(undefined, timing ? '' : NO_TIMING)
+}
 
 /**
  * Whether a KQM run is for the team as it is now (the team's page: its Share and Run with): it
