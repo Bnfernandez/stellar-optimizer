@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-28 02:08 +05:30 · pending · common/util: `Heap`, a queue that gives the first of what it holds; the schedule of GOSolver used one of its own. heap.test.ts
 - 2026-12-27 17:13 +05:30 · b48aaea2 · sim: the hits of Danica's Burst pause her own timers, off the field too (`holdTimers`), 20 frames in all: her Storm Anchor, the Burst's 20 s and Will to Protect's cooldown end that much later. In recordings of the live game the cooldown takes 16.3–16.6 s with her Burst in it and 16.0 s without, another member's Burst in it or not, and Will to Protect still plays 25.2 s after the last one; it was lost there after 25 s. kits/electro.test.ts
 - 2026-12-27 17:02 +05:30 · 7ad963f1 · optimizers/kqm: a run in a worker that is stopped and over before the next look at it (every 40 ms) counts as stopped: it gave its result. kqmRunClient.test.ts no longer needs a run to last long enough
 - 2026-12-27 16:55 +05:30 · 7ad963f1 · optimizers/team: a proof takes a hit's CRIT and non-CRIT parts in one ceiling where the hit's share is multiplied in too (`c - c p`, `stepsOf` in ceilings.ts), as they are in a play's one formula. Taken apart, their ceilings were so loose that some proofs gave up after 5 million steps, and their runs took 2 to 4 times as long (a Zibai team with one Burst every 2nd or 3rd rotation: 15 proofs in 4 of 13 runs, now none). Same builds. ceilings.test.ts
