@@ -61,7 +61,7 @@ export function buffStateTip(
             'From the rotation: {{share}} of this character’s hits don’t have it.',
           share: percent(share),
         })
-  if (on)
+  if (on && several)
     return t('buffState.autoAverage', {
       defaultValue:
         'From the rotation: {{share}} of this character’s hits have it. The number changes from hit to hit: this is about the average.',
@@ -76,13 +76,28 @@ export function buffStateTip(
     : t('buffState.autoOn', {
         defaultValue:
           'From the rotation: {{share}} of this character’s hits have it.',
-        share: percent(share),
+        share: percent(on ?? share),
       })
 }
 
 /** (the rotation can have a state the sheet does not list, as 52 Resolve stacks) */
 export const buffStateName = (options: readonly BuffOption[], value: string) =>
   options.find((o) => o.value === value)?.name ?? value
+
+/** The states to pick from: `options`, and those of `values` that are not among them, counts in order */
+export function withStates(
+  options: readonly BuffOption[],
+  ...values: string[]
+): readonly BuffOption[] {
+  const more = [...new Set(values)].filter(
+    (value) => value && !options.some((o) => o.value === value)
+  )
+  if (!more.length) return options
+  const all = [...options, ...more.map((value) => ({ value, name: value }))]
+  return all.some(({ value }) => Number.isNaN(+value))
+    ? all
+    : all.sort((a, b) => +a.value - +b.value)
+}
 
 /** The state a buff is in, for how many of the hits where not for all, and on hover what decides it */
 export function BuffStateText({
@@ -130,11 +145,11 @@ export function BuffStateText({
               component="span"
               sx={{ fontWeight: 450, color: 'text.secondary' }}
             >
-              {automatic.on
+              {automatic.on && several
                 ? t('buffState.average', 'on average')
                 : t('buffState.share', {
                     defaultValue: 'for {{share}} of hits',
-                    share: percent(share),
+                    share: percent(automatic.on ?? share),
                   })}
             </Box>
           </>

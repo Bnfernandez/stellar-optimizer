@@ -74,6 +74,42 @@ describe('the switch of a buff', () => {
     fireEvent.click(screen.getByText('3 stacks'))
     expect(onChange).toHaveBeenLastCalledWith('3')
   })
+
+  it('has a count the sheet does not list in its place in the menu', () => {
+    const points = ['50', '100'].map((value) => ({ value, name: value }))
+    const menu = (value: string, automatic: MemberPageState['automatic']) => {
+      cleanup()
+      const byHand = value !== automatic.value
+      control(points, state({ value, automatic, byHand }))
+      fireEvent.click(screen.getByLabelText(/Burst/))
+      return screen
+        .getAllByRole('menuitem')
+        .map(
+          (item) =>
+            `${item.textContent}${item.classList.contains('Mui-selected') ? ' (now)' : ''}`
+        )
+    }
+    expect(menu('75', { value: '75' })).toEqual([
+      'Off',
+      '50',
+      '75 (now)',
+      '100',
+    ])
+    // (to go back to it)
+    expect(menu('100', { value: '75' })).toEqual([
+      'Off',
+      '50',
+      '75',
+      '100 (now)',
+    ])
+    // (what is automatic has an entry of its own)
+    expect(menu('75', { value: '75', from: 'rule' })).toEqual([
+      'Automatic75 (now)',
+      'Off',
+      '50',
+      '100',
+    ])
+  })
 })
 
 describe('the row of a buff', () => {
@@ -154,6 +190,8 @@ describe('the state of a buff the rotation times', () => {
     const average = timed('2', 0.2)
     average.automatic.on = 0.7
     expect(text(STACKS, average)).toBe('2 stacks on average')
+    // (a switch is on for them all, whatever their number)
+    expect(text(ON, average)).toBe('On for 70% of hits')
     expect(text(ON, 'on', 0.998)).toBe('On')
     // (set by hand: for all of them)
     const byHand = { value: '', byHand: true, onPage: true as const }

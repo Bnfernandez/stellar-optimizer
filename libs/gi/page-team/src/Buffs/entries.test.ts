@@ -124,6 +124,27 @@ describe('the effects of a team', () => {
     expect(lunar(rowsOf(members, name).says('Bennett', name))).toBe(false)
   })
 
+  it('says what a count between two of the sheet’s gives', () => {
+    const { database, teamId, dataFor } = testTeam([
+      { key: 'Furina' },
+      { key: 'Bennett' },
+    ])
+    const ref = { owner: 'Furina' as const, path: ['Furina', 'burstFanfare'] }
+    const says = (value: string) => {
+      setMemberPageState(database, teamId, 'Furina', ref, value)
+      const data = dataFor('Furina')
+      const entry = buffEntries(data)
+        .flatMap(({ entries }) => entries)
+        .find(({ ref }) => ref?.path[1] === 'burstFanfare')!
+      return effectsOf(entry, value, data.Furina!.target).map(
+        ({ value, stat }) => `${value} ${stat}`
+      )
+    }
+    // (0.23% DMG and 0.09% healing for each point, at talent 9)
+    expect(says('100')).toEqual(['23% all_dmg_', '9% incHeal_'])
+    expect(says('163')).toEqual(['37.5% all_dmg_', '14.7% incHeal_'])
+  })
+
   it('names the Moonsign level the team has reached', () => {
     const levels = (...keys: CharacterKey[]) =>
       rowsOf(keys.map((key) => ({ key })))

@@ -14,7 +14,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SheetSwitches } from '../../context'
 import type { BuffOption } from './BuffStateText'
-import { buffStateName } from './BuffStateText'
+import { buffStateName, withStates } from './BuffStateText'
 
 /** Green while it is on, so that a column of them reads at a glance */
 const fieldSx = (on: boolean) => (theme: Theme) => {
@@ -184,7 +184,7 @@ function StateSelect({
           {off}
         </MenuItem>
         <Divider />
-        {options.map((option) => (
+        {withStates(options, value).map((option) => (
           <MenuItem
             key={option.value}
             selected={value === option.value}
