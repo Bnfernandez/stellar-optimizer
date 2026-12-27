@@ -110,6 +110,7 @@ export {
   hasAmounts,
   rotationCalculation,
   StatReadsKept,
+  withArtifactStats,
 } from './rotationCalculation'
 export {
   memberCtx,

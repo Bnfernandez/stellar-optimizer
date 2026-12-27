@@ -8,15 +8,15 @@ export type OnTurn = ((turn: TeamOptTurn) => void | Promise<void>) | undefined
 
 const STAGES: readonly TeamOptStage[] = ['find', 'improve', 'swap', 'check']
 /** Where each stage starts among a run's steps, then the end: as runs spend their time */
-const STARTS = [0, 0.39, 0.63, 0.83, 0.98]
+const STARTS = [0, 0.36, 0.47, 0.84, 0.98]
 /** The part of a turn spent before the first of several weapons is searched (their formulas) */
 const SETUP = 0.5
 
-/** `drafted`: the rounds ran on drafts, so those after them only check the builds */
-const stageOf = (turn: TeamOptTurn, drafted: boolean): TeamOptStage =>
-  (drafted && !turn.draft) || turn.finalCheck || turn.alternatives
+/** `isChecking`: everyone's gear was chosen together, and each build is checked now */
+const stageOf = (turn: TeamOptTurn, isChecking: boolean): TeamOptStage =>
+  isChecking || turn.finalCheck || turn.alternatives
     ? 'check'
-    : turn.exchange || (turn.setSwap && !turn.repair)
+    : turn.exchange
       ? 'swap'
       : turn.round > 1 || turn.repair
         ? 'improve'
@@ -33,18 +33,19 @@ export function createRunProgress() {
   let done: CharacterKey[] = []
   let from = 0
   let share = 0
+  let wasTogether = false
   return (
-    turn: TeamOptTurn,
-    drafted: boolean
+    turn: TeamOptTurn
   ): Pick<TeamOptStep, 'stage' | 'progress' | 'covers' | 'done'> => {
-    const at = Math.max(stage, STAGES.indexOf(stageOf(turn, drafted)))
+    const isChecking = wasTogether && !turn.together
+    wasTogether ||= !!turn.together
+    const at = Math.max(stage, STAGES.indexOf(stageOf(turn, isChecking)))
     const { characterKey, steps, weapon, weapons = 1 } = turn
     const key = JSON.stringify([
       turn.round,
       turn.step,
       turn.exchange,
       turn.repair,
-      turn.setSwap,
       turn.finalCheck,
       turn.alternatives,
     ])

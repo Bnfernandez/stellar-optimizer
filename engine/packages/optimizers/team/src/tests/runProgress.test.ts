@@ -25,9 +25,9 @@ const turn = (
 const round = (round: number, extra?: Partial<TeamOptTurn>) =>
   members.map((_, i) => turn(round, i, extra))
 
-function follow(turns: TeamOptTurn[], drafted: boolean) {
+function follow(turns: TeamOptTurn[]) {
   const progressAt = createRunProgress()
-  return turns.map((t) => ({ ...t, ...progressAt(t, drafted) }))
+  return turns.map((t) => ({ ...t, ...progressAt(t) }))
 }
 
 function expectOnlyForward(steps: TeamOptStep[]) {
@@ -46,42 +46,37 @@ const stagesOf = (steps: TeamOptStep[]) => [
 ]
 
 describe('a run’s progress', () => {
-  it('goes through its stages in order, never back, however many rounds it takes', () => {
-    const draft = { draft: true }
-    const steps = follow(
-      [
-        ...round(1, draft),
-        ...round(2, draft),
-        ...round(3, draft),
-        ...round(3, { ...draft, exchange: true }),
-        // (an exchange that paid: the rounds go on)
-        ...round(4, draft),
-        turn(4, 0, { ...draft, setSwap: true }),
-        turn(4, 2, { ...draft, setSwap: true }),
-        ...round(5, { ...draft, setSwap: true }),
-        ...round(1),
-        ...round(2),
-        ...round(2, { exchange: true }),
-        ...round(2, { finalCheck: true }),
-      ],
-      true
-    )
+  it('goes through its stages in order, never back, however many looks it takes', () => {
+    const together = { together: true }
+    const steps = follow([
+      ...round(1, together),
+      ...round(2, together),
+      ...round(3, together),
+      turn(3, 1, { ...together, exchange: true }),
+      turn(3, 0, { ...together, exchange: true }),
+      // (a combination that paid: the team is looked at again)
+      ...round(4, together),
+      turn(4, 2, { ...together, exchange: true }),
+      ...round(1),
+      ...round(2),
+      ...round(2, { exchange: true }),
+      ...round(2, { finalCheck: true }),
+    ])
     expect(stagesOf(steps)).toEqual(['find', 'improve', 'swap', 'check'])
     expectOnlyForward(steps)
-    for (const at of [4, 8, 12, 20, 30])
+    for (const at of [4, 8, 14, 19, 27])
       expect(steps[at].progress).toBeGreaterThan(steps[at - 4].progress)
+    // (once everyone's gear is chosen, what is left only checks it)
+    expect(steps.slice(-16).every((s) => s.stage === 'check')).toBe(true)
   })
 
-  it('checks only its last pieces when it settles without drafts', () => {
-    const steps = follow(
-      [
-        ...round(1),
-        ...round(2),
-        ...round(2, { exchange: true }),
-        ...round(2, { finalCheck: true }),
-      ],
-      false
-    )
+  it('checks only its last pieces when gear is chosen one member at a time', () => {
+    const steps = follow([
+      ...round(1),
+      ...round(2),
+      ...round(2, { exchange: true }),
+      ...round(2, { finalCheck: true }),
+    ])
     expect(steps.map((s) => s.stage)).toEqual(
       ['find', 'improve', 'swap', 'check'].flatMap((s) => Array(4).fill(s))
     )
@@ -92,30 +87,24 @@ describe('a run’s progress', () => {
     const weapons = [1, 2, 3, 4].map((weapon) =>
       turn(1, 0, { weapon, weapons: 4 })
     )
-    const steps = follow([turn(1, 0), ...weapons, turn(1, 1)], false)
+    const steps = follow([turn(1, 0), ...weapons, turn(1, 1)])
     expectOnlyForward(steps)
     const [start, first, , , last, next] = steps
     const whole = next.progress - start.progress
     expect(first.progress - start.progress).toBeCloseTo(whole / 2, 9)
     expect(last.progress + last.covers).toBeCloseTo(next.progress, 9)
     // (the member an energy weapon has search again is part of that weapon's search)
-    const energy = follow(
-      [weapons[1], { ...weapons[1], energyFor: 'Yelan' }],
-      false
-    )
+    const energy = follow([weapons[1], { ...weapons[1], energyFor: 'Yelan' }])
     expect(energy[1].progress).toBe(energy[0].progress)
   })
 
   it('takes a member’s repair for an improvement, not for a swap', () => {
-    const steps = follow(
-      [
-        ...round(1),
-        turn(1, 2, { repair: true }),
-        ...round(2),
-        turn(2, 0, { exchange: true }),
-      ],
-      false
-    )
+    const steps = follow([
+      ...round(1),
+      turn(1, 2, { repair: true }),
+      ...round(2),
+      turn(2, 0, { exchange: true }),
+    ])
     expect(steps.slice(4).map((s) => s.stage)).toEqual([
       ...Array(5).fill('improve'),
       'swap',
@@ -124,10 +113,11 @@ describe('a run’s progress', () => {
   })
 
   it('names the members through with a stage, and forgets none in its later rounds', () => {
-    const steps = follow(
-      [...round(1, { draft: true }), ...round(1), ...round(2)],
-      true
-    )
+    const steps = follow([
+      ...round(1, { together: true }),
+      ...round(1),
+      ...round(2),
+    ])
     expect(steps.map((s) => s.done.length)).toEqual([
       0, 1, 2, 3, 0, 1, 2, 3, 4, 4, 4, 4,
     ])
@@ -137,10 +127,12 @@ describe('a run’s progress', () => {
   it('takes a single member’s rounds too', () => {
     const alone = (round: number, extra?: Partial<TeamOptTurn>) =>
       turn(round, 0, { steps: 1, ...extra })
-    const steps = follow(
-      [alone(1), alone(2), alone(3), alone(3, { finalCheck: true })],
-      false
-    )
+    const steps = follow([
+      alone(1),
+      alone(2),
+      alone(3),
+      alone(3, { finalCheck: true }),
+    ])
     expect(stagesOf(steps)).toEqual(['find', 'improve', 'check'])
     expectOnlyForward(steps)
   })
@@ -153,8 +145,8 @@ describe('a run’s progress within its steps', () => {
     step,
     ...(tested !== undefined && { tested, total: 100 }),
   })
-  const [first, second, third] = follow(round(1), false)
-  const last = follow(round(2, { finalCheck: true }), false)[3]
+  const [first, second, third] = follow(round(1))
+  const last = follow(round(2, { finalCheck: true }))[3]
 
   it('moves from the start, its steps sharing what getting ready left of the line', () => {
     for (const [ms, least, most] of [
