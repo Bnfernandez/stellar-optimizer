@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.122.0",
+    "date": "2026-12-27",
+    "new": [
+      "Frame data in the rotation writer has a Particles setting: how long Energy particles take to reach the character on the field, for everyone or for one member. The Energy Recharge each member needs, KQM Theorycrafting, Team optimize and the rotation search all follow it. It stays at 100 frames until you change it."
+    ]
+  },
+  {
     "version": "1.121.1",
     "date": "2026-12-27",
     "fixed": [

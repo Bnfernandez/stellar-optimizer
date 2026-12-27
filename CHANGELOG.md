@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.122.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.122.0) (2026-12-27)
+
+### New
+
+- Frame data in the rotation writer has a Particles setting: how long Energy particles take to reach the character on the field, for everyone or for one member. The Energy Recharge each member needs, KQM Theorycrafting, Team optimize and the rotation search all follow it. It stays at 100 frames until you change it.
+
 ## [v1.121.1](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.121.1) (2026-12-27)
 
 ### Fixed
