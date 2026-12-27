@@ -178,7 +178,7 @@ function notify() {
   if (site) save(site.database, jobs)
   emit()
 }
-function showSearch(next: VersionSearchNow | undefined) {
+function showSearch(next: VersionSearchNow) {
   searching = next
   emit()
 }
@@ -273,7 +273,6 @@ async function runSearch(
     // (builds found in a hurry: its run goes on from them)
     await kqmRunEnd(database, id)
   }
-  showSearch(undefined)
   if (!found || own.cancelled) return found
   if (!wasStopped)
     extraSeconds = Math.max(2, (Date.now() - began) / 1000 - search.seconds)
@@ -346,6 +345,7 @@ async function workOff() {
     } catch (e) {
       console.error(e)
     }
+    searching = undefined
     done = [...done, job]
   }
   current = undefined

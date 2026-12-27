@@ -900,17 +900,19 @@ export function cancelKqmRun(database: ArtCharDatabase, teamId: string) {
   cancelJob(jobs.get(teamRunKey(database, teamId)))
 }
 
-/** Once no KQM run of the team is in progress */
-export const kqmRunEnd = (database: ArtCharDatabase, teamId: string) =>
-  new Promise<void>((resolve) => {
-    const key = teamRunKey(database, teamId)
-    if (!jobs.has(key)) return resolve()
-    const stop = subscribeRun(key, () => {
-      if (jobs.has(key)) return
-      stop()
-      resolve()
+/** Once no KQM run of the team is in progress, and what the last one found is saved (`keep`) */
+export async function kqmRunEnd(database: ArtCharDatabase, teamId: string) {
+  const key = teamRunKey(database, teamId)
+  if (jobs.has(key))
+    await new Promise<void>((resolve) => {
+      const stop = subscribeRun(key, () => {
+        if (jobs.has(key)) return
+        stop()
+        resolve()
+      })
     })
-  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 /** Whether a KQM run of the team is in progress (also while another page is shown) */
 export function useKqmRunning(teamId: string) {
