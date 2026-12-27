@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.125.1](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.1) (2026-12-27)
+
+### Fixed
+
+- Team variants stay up to date when the original team gets its first rotation.
+- Stop in a team variant's rotation search keeps the best rotation found so far, in its last step too.
+
 ## [v1.125.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.125.0) (2026-12-27)
 
 ### Improved

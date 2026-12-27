@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.125.1",
+    "date": "2026-12-27",
+    "fixed": [
+      "Team variants stay up to date when the original team gets its first rotation.",
+      "Stop in a team variant's rotation search keeps the best rotation found so far, in its last step too."
+    ]
+  },
+  {
     "version": "1.125.0",
     "date": "2026-12-27",
     "improved": [
