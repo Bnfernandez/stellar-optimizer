@@ -23,7 +23,6 @@ import { alpha, Box, Button, Tooltip } from '@mui/material'
 import type { TFunction } from 'i18next'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { picturedGameMode } from '../Enemy/gameMode'
 import { cardRotations } from './cardTurns'
 import { formatRateFull } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
@@ -137,10 +136,6 @@ function useSheet(rows: readonly VersionRow[], rootId: string) {
     const entries = best.map((row, i) => ({ row, team: teams[i] }))
     return {
       title: root?.name ?? '',
-      mode: picturedGameMode(
-        t as unknown as TFunction,
-        root?.teamOpt?.kqm?.energyCalculator
-      ),
       entries,
       notes: joinNotes(
         root
