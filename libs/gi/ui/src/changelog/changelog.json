@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.124.0",
+    "date": "2026-12-27",
+    "new": [
+      "Burst scenarios is rebuilt. It shows how often each character should use their Burst: every rotation, every 2nd, every 3rd or never, and the combinations of these that may be better still. Every way gets its own builds with the Energy Recharge it needs. Use one with its builds and the tab shows the same DPS.",
+      "Burst scenarios also shows in which rotations each Burst is used, and what changes in everyone's builds and in the rotation. Pick what is played in a Burst's place, or compare another rotation of your own."
+    ],
+    "improved": [
+      "Burst scenarios no longer needs a run first, can be stopped and continued, keeps its results when you close it, and fits phones.",
+      "A rotation changed by Burst scenarios keeps its notes, line breaks and the frames you set by hand."
+    ],
+    "fixed": [
+      "When no build has enough Energy Recharge, the message says the most a build of yours can have. It could say what was equipped before."
+    ]
+  },
+  {
     "version": "1.123.0",
     "date": "2026-12-27",
     "new": [

@@ -4,6 +4,22 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.124.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.124.0) (2026-12-27)
+
+### New
+
+- Burst scenarios is rebuilt. It shows how often each character should use their Burst: every rotation, every 2nd, every 3rd or never, and the combinations of these that may be better still. Every way gets its own builds with the Energy Recharge it needs. Use one with its builds and the tab shows the same DPS.
+- Burst scenarios also shows in which rotations each Burst is used, and what changes in everyone's builds and in the rotation. Pick what is played in a Burst's place, or compare another rotation of your own.
+
+### Improved
+
+- Burst scenarios no longer needs a run first, can be stopped and continued, keeps its results when you close it, and fits phones.
+- A rotation changed by Burst scenarios keeps its notes, line breaks and the frames you set by hand.
+
+### Fixed
+
+- When no build has enough Energy Recharge, the message says the most a build of yours can have. It could say what was equipped before.
+
 ## [v1.123.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.123.0) (2026-12-27)
 
 ### New
