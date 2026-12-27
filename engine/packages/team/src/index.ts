@@ -125,7 +125,11 @@ export {
   tabStartHp,
   tabStartsWithoutEnergy,
 } from './teamEnemy'
-export type { TeamProgram, TeamProgramProblem } from './teamProgram'
+export type {
+  TeamProgram,
+  TeamProgramFormula,
+  TeamProgramProblem,
+} from './teamProgram'
 export { createTeamProgram } from './teamProgram'
 export type { PlannedPlay } from './teamProgramPlay'
 export { attackGear } from './teamProgramPlay'
