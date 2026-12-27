@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.121.1](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.121.1) (2026-12-27)
+
+### Fixed
+
+- Stellar-Conduct and Stellar Swirl damage that was missing on some characters' own pages (Talents, Optimize) is shown again and can be picked as a target.
+
 ## [v1.121.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.121.0) (2026-12-27)
 
 ### New
