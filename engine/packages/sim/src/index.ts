@@ -37,11 +37,7 @@ export { GCSIM_ROSTER } from './gcsimRoster'
 export type { GcsimConversion, GcsimNote } from './gcsimRotation'
 export { gcsimRotation } from './gcsimRotation'
 export { looksLikeGcsim } from './gcsimScript'
-export {
-  GEAR_KEYS,
-  playsOwnRotation,
-  rotationWeaponKey,
-} from './gearEffects'
+export { GEAR_KEYS } from './gearEffects'
 export { annulusHitChance, diskIntersection } from './geometry'
 export { HEXEREI_CHARACTERS } from './hexerei'
 export { keptRotations } from './keptRotations'
