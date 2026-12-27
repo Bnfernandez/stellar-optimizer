@@ -9,7 +9,7 @@ import {
 } from './rotationEdits'
 import { pressesApart } from './rotationKit'
 import type { RotationParts } from './rotationStarts'
-import { looped, MOST_REPEATS, mainTurn } from './rotationStarts'
+import { combosAfter, looped, MOST_REPEATS, mainTurn } from './rotationStarts'
 import { actionWords, isCancel, repeatOf, wordSort } from './rotationWordParts'
 import { wrapped } from './rotationWriting'
 
@@ -138,8 +138,9 @@ const otherRepeats = (visits: Visits): VisitMove[] =>
 function otherTurns(
   visits: Visits,
   turn: number,
-  { main, leads, combos }: RotationParts
+  parts: RotationParts
 ): VisitMove[] {
+  const { main, leads } = parts
   const { words } = visits[turn]
   const [lead, combo] = cutAt(words, leadLength(words))
   const mayBurst = !burstsElsewhere(visits, turn)
@@ -151,7 +152,7 @@ function otherTurns(
         whose: main,
         visits: withWords(visits, turn, [...other.words, ...combo]),
       })),
-    ...combos.map((other) => ({
+    ...combosAfter(lead, parts).map((other) => ({
       sort: 'combo',
       whose: main,
       visits: withWords(visits, turn, [...lead, ...other.words]),

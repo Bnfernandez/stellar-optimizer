@@ -96,6 +96,13 @@ export const wholeSkills = (
     word === 'E' ? (WHOLE_SKILLS[characterKey] ?? [word]) : [word]
   )
 
+/**
+ * Whether a member's Skill attacks by itself while it stays on the field, with no other attack until
+ * that ends (Mizuki's Dreamdrifter): a wait is its turn
+ */
+export const attacksWaiting = (characterKey: CharacterKey): boolean =>
+  !!kitModels[characterKey]?.waitDuring
+
 /** Whether a member's Skill leaps to a plunge of its own */
 export const skillPlunges = (characterKey: CharacterKey): boolean =>
   wholeSkills(characterKey, ['E']).includes('P')
