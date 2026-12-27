@@ -43,7 +43,7 @@ export { searchFirstRotation } from './rotationFirstSearch'
 export { holdsSkill } from './rotationKit'
 export { loopKey } from './rotationLoop'
 export type { PlayedAtSwaps, RotationObjective } from './rotationPlayed'
-export { fromItsSetup, playedAtSwaps } from './rotationPlayed'
+export { fromItsSetup, playedAtSwaps, playedInTime } from './rotationPlayed'
 export type { RotationProfile } from './rotationProfile'
 export type { RotationSearchJob, WrittenRotation } from './rotationRules'
 export type {

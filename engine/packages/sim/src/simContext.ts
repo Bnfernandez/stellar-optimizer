@@ -81,6 +81,9 @@ class KitContext implements SimContext {
     this.radiance = reactions?.radianceAt?.(now)
   }
 
+  get late() {
+    return this.sim.timeline.live.late
+  }
   get members() {
     return this.sim.members
   }

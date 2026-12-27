@@ -309,6 +309,8 @@ export interface SimContext extends StaminaContext {
   hitlagEdit?: Record<string, number>
   /** Frame the current action started */
   readonly now: number
+  /** …this long after it could: pressed late, it goes on from the action before as if in time */
+  readonly late: number
   readonly onField: CharacterKey
   readonly members: readonly CharacterKey[]
   /** Independent draws in [0, 1); injectable for mechanics tests. */

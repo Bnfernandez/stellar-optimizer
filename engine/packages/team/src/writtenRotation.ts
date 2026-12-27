@@ -470,8 +470,9 @@ export function prepareWritten({
   return { options, sampleCount, finish, tracked, rotation }
 
   /**
-   * The play's actions and waits by their step in the written rotation (`index`), as the timeline
-   * and the timing edits read them: the copies `everyNthBursts` plays run on past its last step
+   * The play's actions, waits and what it leaves out by their step in the written rotation
+   * (`index`), as the timeline and the timing edits read them: the copies `everyNthBursts` plays
+   * run on past its last step
    */
   function writtenSteps(sim: SimulationResult): SimulationResult {
     if (!nth) return sim
@@ -481,6 +482,12 @@ export function prepareWritten({
       ...sim,
       actions: sim.actions.map(step),
       ...(sim.waits && { waits: sim.waits.map(step) }),
+      ...(sim.leftOut && {
+        leftOut: sim.leftOut.map((o) => ({
+          ...o,
+          actions: o.actions.map(step),
+        })),
+      }),
     }
   }
 

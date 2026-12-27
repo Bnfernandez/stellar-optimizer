@@ -70,11 +70,10 @@ export {
   particlesMarked,
   resonanceDelay,
 } from './particleSources'
-export type { InputMoment, PlayerSkill } from './playerSkill'
+export type { PlayerSkill, Press } from './playerSkill'
 export {
-  INPUT_MOMENTS,
-  inputLateness,
-  PLAYER_LATENESS,
+  latenessRanges,
+  PLAYER_SKILL_VERSION,
   PLAYER_SKILLS,
 } from './playerSkill'
 export { icdTracker } from './reactionIcd'

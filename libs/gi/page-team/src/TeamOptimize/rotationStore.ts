@@ -1,6 +1,7 @@
-import type {
-  FrameData,
-  RotationTimingSettings,
+import {
+  type FrameData,
+  PLAYER_SKILL_VERSION,
+  type RotationTimingSettings,
 } from '@genshin-optimizer/engine/sim'
 import {
   parseFrameData,
@@ -328,14 +329,22 @@ const hasPlayedAttacks = (database: Database, teamId: string) =>
   readStored(database, manualAttacksKey(teamId)) !== '1' &&
   !editedByHand(database, teamId)
 
-/** `simTeamPrint` of a team with its members' builds as they are now */
-export const membersPrint = (database: Database, teamId: string) =>
-  simTeamPrint(simTeamOf(teamOptMembers(database, teamId), database))
+/**
+ * `simTeamPrint` of a team with its members' builds as they are now, and how a player's presses are
+ * worked out where its rotation (`timing`) is played at Normal or Casual
+ */
+export const membersPrint = (
+  database: Database,
+  teamId: string,
+  { playerSkill } = parseTiming(readStored(database, timingKey(teamId)))
+) =>
+  simTeamPrint(simTeamOf(teamOptMembers(database, teamId), database)) +
+  (playerSkill ? ` ${playerSkill} ${PLAYER_SKILL_VERSION}` : '')
 
 /**
  * Whether a member's constellation, weapon or set effects changed since Team optimize's saved
- * rotation was played: its attacks carry their effects, so it is played again; not one whose
- * attacks were edited
+ * rotation was played (or how its player skill plays it): its attacks carry their effects, so it is
+ * played again; not one whose attacks were edited
  */
 export const changedMembers = (database: Database, teamId: string) =>
   readStored(database, membersKey(teamId)) !== membersPrint(database, teamId) &&

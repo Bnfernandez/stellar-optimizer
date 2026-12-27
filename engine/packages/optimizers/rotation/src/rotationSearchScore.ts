@@ -43,6 +43,7 @@ import type {
 import type { RotationScore } from './rotationCandidate'
 import type { OpenerPlay } from './rotationFirst'
 import { automaticOpener, fightStart } from './rotationFirst'
+import { neverPlayed } from './rotationLeftOut'
 import { rotationProfile } from './rotationProfile'
 import { burstUses } from './rotationWordParts'
 
@@ -338,11 +339,13 @@ export function rotationScorer(
     const exactTime = played?.exactTime ?? time
     if (!played || !time || !exactTime) return undefined
     const { attacks, damage, low: tooLow } = played.dealt ?? deal(played)
+    const leftOut = played.counted ? neverPlayed(played.counted.sim) : []
     const score = {
       dps: (damage?.total ?? 0) / exactTime,
       time,
       warnings: [...new Set(played.warnings)],
       waits: played.stalls,
+      ...(leftOut.length && { leftOut }),
     }
     if (tooLow) return { ...score, er: {}, low: true }
     const needs =

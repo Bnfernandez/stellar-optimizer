@@ -2,6 +2,7 @@ import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { UnledCharge } from './chargedAttacks'
 import type { FrameTrace } from './frameTrace'
 import type { RotationAction } from './parse'
+import type { Press } from './playerSkill'
 import type {
   ActionVariant,
   HitElement,
@@ -136,6 +137,10 @@ export interface SimulationResult {
     outOfRange?: true
     /** Frames the player pressed it after it could start (`SimulationRequest.playerSkill`) */
     late?: number
+    /** Why: how it had to be pressed */
+    press?: Press
+    /** Of `late`: how much longer than it had to be the button was held */
+    held?: number
   }[]
   /** The kept rotation's written waits (W1.5), in the same form as `actions` */
   waits?: SimulationResult['actions']
@@ -179,6 +184,20 @@ export interface SimulationResult {
     forced?: boolean
     /** Frames the player pressed it after it could start (`SimulationRequest.playerSkill`) */
     late?: number
+    press?: Press
+  }[]
+  /**
+   * What the player left out for being late (`SimulationRequest.playerSkill`), by a member's time on
+   * the field: what was written for a stance that was over by then (`stance`), or a Skill back on
+   * cooldown
+   */
+  leftOut?: {
+    characterKey: CharacterKey
+    stance?: string
+    actions: { text: string; index?: number; openerIndex?: number }[]
+    /** When the first of them was to be pressed, and in which played rotation (-1: the opener) */
+    t: number
+    rotation: number
   }[]
   /**
    * Time spent waiting for an action (or a swap) to be ready, in the kept rotations, frames: by
