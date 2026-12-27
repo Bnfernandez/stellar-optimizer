@@ -10,6 +10,7 @@ import {
   rotationWords,
 } from '@genshin-optimizer/engine/sim'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
+import { rewriteBurstWord } from './burstRewrite'
 import {
   fieldHits,
   hasBurst,
@@ -28,7 +29,6 @@ import {
   wholeSkills,
 } from './rotationKit'
 import { plainBurst } from './rotationMacroEdits'
-import { rewriteBurstWord } from './rotationScenarios'
 import { repeatOf, roughSeconds, visitText } from './rotationWordParts'
 import { wrapped } from './rotationWriting'
 
@@ -277,10 +277,7 @@ export function withFewerBursts(
           plainBurst(word, step.characterKey)
             ? [`${word}?`]
             : isBurstWord(word)
-              ? rewriteBurstWord(word, step.characterKey, {
-                  cadence: 0,
-                  own: true,
-                })
+              ? rewriteBurstWord(word, step.characterKey, { cadence: 0 })
               : [word]
         ),
   }))

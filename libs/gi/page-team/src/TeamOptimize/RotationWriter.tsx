@@ -622,7 +622,6 @@ export function useWriterOpen(writer: Pick<RotationWriterHandle, 'openStore'>) {
 export type SearchButton = (rotation: {
   text: string
   names: RotationMember[]
-  setText: (text: string) => void
   /** Writes a rotation with its opener (none: without one) */
   setRotation: (rotation: RotationPlayed) => void
   /** Counts and plays the rotation being written otherwise */
@@ -1738,7 +1737,6 @@ function WriterModal({
                             {searchButton({
                               text,
                               names,
-                              setText,
                               setRotation: ({ text, opener }) => {
                                 setText(text)
                                 setOpenerText(opener?.text ?? '')
