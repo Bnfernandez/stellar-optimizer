@@ -18,7 +18,12 @@ export {
   grandAccordActive,
   partyHasAccord,
 } from './enlightened'
-export { burstCycle, everyNthBursts, MAX_LOOPS } from './everyNth'
+export {
+  burstCycle,
+  cadenceStart,
+  everyNthBursts,
+  MAX_LOOPS,
+} from './everyNth'
 export {
   actionFrameProfiles,
   type FrameProfile,
@@ -92,6 +97,7 @@ export {
   TALENT_LEVEL_KITS,
 } from './rotationCalculation'
 export { namedCharacters } from './rotationOutsiders'
+export { rewriteRotation } from './rotationRewrite'
 export {
   rotationSamples,
   simulateRotationSamples,
@@ -137,6 +143,7 @@ export {
   firstRotations,
   flatActions,
   frameOverrides,
+  movedEdits,
   openerActions,
   openerCounted,
   pingToSwapFrames,
