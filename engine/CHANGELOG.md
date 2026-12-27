@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-27 12:34 +05:30 · pending · optimizers/rotation: a search may press a Skill at the end of one visit and again when its member is back (`pressedApart`), for the kits whose second press still counts after leaving the field (`pressesApart`: Mitya, Odette, Mavuika, Keqing, Fischl, Freminet, Kachina, Dehya, Diluc). Mitya's core goes to Overload that way for a tap and a switch instead of a hold; either press alone lost a quarter of the DPS, so the climb never got there. rotationPartMoves.test.ts, rotationKit.test.ts
 - 2026-12-27 10:45 +05:30 · 6400ef73 · optimizers/rotation: several Burst plans can get builds at once (`going` of `nextBurstPlan`): combinations then wait for every change of one member and are chosen by those alone, so which run ends first makes no difference. burstComparison.test.ts
 - 2026-12-27 10:45 +05:30 · 6400ef73 · optimizers/team: as many finished workers stay warm as a page has runs at once (`keepTeamOptWorkers`); a run is mostly one thread's work, so three at once take half the time of one after another. teamOptRunClient.test.ts
 - 2026-12-27 10:45 +05:30 · 6400ef73 · optimizers/kqm: Team optimize's replay worker can wait for the next rotation that is tried (`keepWorker` of `backgroundTeamReplay`): each one started its own, about 0.8 s. teamReplayWorker.test.ts

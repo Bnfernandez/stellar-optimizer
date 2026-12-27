@@ -7,6 +7,7 @@ import {
   memberWords,
   visitWord,
 } from './rotationEdits'
+import { pressesApart } from './rotationKit'
 import type { RotationParts } from './rotationStarts'
 import { looped, MOST_REPEATS, mainTurn } from './rotationStarts'
 import { actionWords, isCancel, repeatOf, wordSort } from './rotationWordParts'
@@ -246,9 +247,40 @@ function asOne(visits: Visits, { main }: RotationParts): VisitMove[] {
 }
 
 /**
+ * A member's Skill pressed at the end of a visit and again when it is back, where its kit's second
+ * press still counts then (`pressesApart`). Either press alone leaves the rotation worse off, so no
+ * two changes in a row reach this.
+ */
+function pressedApart(visits: Visits): VisitMove[] {
+  return visits.flatMap((step, i) => {
+    const { characterKey } = step
+    const after = [...visits.slice(i + 1), ...visits.slice(0, i)]
+    const back = after.find((other) => other.characterKey === characterKey)
+    if (!back || !pressesApart(characterKey)) return []
+    const others = ({ words }: RotationWordStep) =>
+      words.filter((word) => wordSort(word) !== 'E')
+    const pressed = new Map([
+      [step, [...others(step), 'E']],
+      [back, ['E', ...others(back)]],
+    ])
+    return [
+      {
+        sort: 'presses',
+        whose: characterKey,
+        visits: visits.map((visit) => ({
+          ...visit,
+          words: pressed.get(visit) ?? visit.words,
+        })),
+      },
+    ]
+  })
+}
+
+/**
  * The rotations a whole visit away: a support's played another way, the main DPS's turn as another
  * of its turns or with another lead or combo, a repeated combo a few times more or fewer, a
- * support's visit in the middle of the main DPS's turn, a visit in two, two of one member's as one
+ * support's visit in the middle of the main DPS's turn, a visit in two, two of one member's as one,
+ * a Skill's two presses in two visits
  */
 export function partMoves(
   steps: readonly RotationWordStep[],
@@ -269,6 +301,7 @@ export function partMoves(
         ]),
     ...inTwo(visits, parts),
     ...asOne(visits, parts),
+    ...pressedApart(visits),
   ]
     .map(({ sort, whose, visits: made }) => ({
       steps: loops ? looped(made) : [...made],
