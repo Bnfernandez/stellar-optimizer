@@ -30,7 +30,7 @@ function drawVersionsCompact(k: ShareKit, s: VersionsPictureModel): number {
   const R = sizes(n)
   const w = compactWidth(n) - 2 * M
   let y = 22
-  y += drawTitle(k, s.title, M, y, w, 30) + 12
+  y += drawTitle(k, s, M, y, w, { size: 30, gap: 12 })
   s.teams.forEach((team, i) => {
     const x = M + (i % cols) * (R.w + GAP)
     const top = y + Math.floor(i / cols) * (R.h + GAP)
@@ -77,7 +77,7 @@ function drawVersionsCompact(k: ShareKit, s: VersionsPictureModel): number {
     })
   })
   y += Math.ceil(n / cols) * (R.h + GAP) + 6
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w, 16)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w, 16)
   return y + 18
 }
 

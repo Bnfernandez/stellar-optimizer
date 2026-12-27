@@ -25,7 +25,7 @@ function drawVersionsRanking(k: ShareKit, s: VersionsPictureModel): number {
   const w = rankingWidth(n) - 2 * M
   const rows = Math.ceil(n / columns(n))
   let top = 30
-  top += drawTitle(k, s.title, M, top, w) + 16
+  top += drawTitle(k, s, M, top, w)
   const most = Math.max(...s.teams.map((t) => t.members.length))
   const rankW = s.ranked ? 56 : 14
   const barW = COLUMN - 22 - rankW - most * MEMBER - 18
@@ -84,7 +84,7 @@ function drawVersionsRanking(k: ShareKit, s: VersionsPictureModel): number {
     k.bar(barX, cy + 18, barW, 12, team.ratio, p.accent)
   })
   let y = top + rows * (ROW + GAP) + 12
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w)
   return y + 24
 }
 

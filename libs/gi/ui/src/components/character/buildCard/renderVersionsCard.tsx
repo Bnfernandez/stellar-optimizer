@@ -42,11 +42,13 @@ export type VersionsCardTeam = {
 export type VersionsCardData = {
   /** the original team's name */
   title: string
+  /** the game mode they were run for, when it is not the usual one ("Stygian Onslaught") */
+  mode?: string
   teams: VersionsCardTeam[]
   /** best first: each numbered by its place (absent: as arranged, unnumbered) */
   ranked?: boolean
-  /** what they were all run under, a note each ("KQM Standards · Talents 10/10/10", "First 4"…) */
-  notes: string[]
+  /** what they were all run under (`joinNotes`: "KQM Standards · Talents 10/10/10", "First 4"…) */
+  notes: string
   /** it shows unreleased content: this name over the whole picture */
   beta?: string
   labels: {
@@ -77,7 +79,7 @@ export const versionsCardHue = ({ teams }: VersionsCardData) => {
  */
 export async function renderVersionsCard(
   data: VersionsCardData,
-  { layout, colors }: ShareStyle<VersionsLayoutId> = {
+  { layout, colors, name = true }: ShareStyle<VersionsLayoutId> = {
     layout: DEFAULT_SHARE_STYLE.versions,
     colors: DEFAULT_SHARE_STYLE.colors,
   },
@@ -85,7 +87,10 @@ export async function renderVersionsCard(
   small = false
 ): Promise<HTMLCanvasElement> {
   const drawn = VERSIONS_LAYOUTS[layout]
-  const model = await versionsModel(data, { art: drawn.art, small })
+  const model = await versionsModel(name ? data : { ...data, title: '' }, {
+    art: drawn.art,
+    small,
+  })
   const palette = sharePalette(colors, versionsCardHue(data))
   return drawPicture(drawn, model, palette, scale, data.beta)
 }

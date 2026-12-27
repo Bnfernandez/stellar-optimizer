@@ -25,7 +25,13 @@ function drawCompact(k: ShareKit, s: TeamPictureModel): number {
   y +=
     drawHead(
       k,
-      { title: s.name, line: s.line, figure: s.figure, unit: s.unit },
+      {
+        title: s.name,
+        mode: s.mode,
+        line: s.line,
+        figure: s.figure,
+        unit: s.unit,
+      },
       M,
       y,
       w,
@@ -61,7 +67,7 @@ function drawCompact(k: ShareKit, s: TeamPictureModel): number {
   y += H + 16
   const rotations = drawRotations(k, s.rotations, s.members, M, y, w, 10)
   y += rotations ? rotations + 16 : 0
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w, 16)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w, 16)
   return y + 18
 }
 const fade0 = (k: ShareKit) =>

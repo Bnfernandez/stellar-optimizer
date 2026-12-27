@@ -32,9 +32,9 @@ import {
   CharacterName,
   CharacterSingleSelectionModal,
   currentRelease,
+  joinNotes,
   kqmCardFace,
   RenameField,
-  safeName,
   VersionsPictureDialog,
 } from '@genshin-optimizer/gi/ui'
 import AddIcon from '@mui/icons-material/Add'
@@ -96,6 +96,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { picturedGameMode } from '../Enemy/gameMode'
 import { cardRotations } from './cardTurns'
 import { formatRateFull } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
@@ -2959,15 +2960,21 @@ function VersionsShare({
     const entries = best.map((row, i) => ({ row, team: teams[i] }))
     return {
       title: root?.name ?? '',
+      mode: picturedGameMode(
+        t as unknown as TFunction,
+        root?.teamOpt?.kqm?.energyCalculator
+      ),
       entries,
-      notes: root
-        ? kqmRunNotes({
-            t: t as unknown as TFunction,
-            team: root,
-            timing: savedTimingOf(database, kqmRotationId(rootId)),
-            charName,
-          })
-        : [],
+      notes: joinNotes(
+        root
+          ? kqmRunNotes({
+              t: t as unknown as TFunction,
+              team: root,
+              timing: savedTimingOf(database, kqmRotationId(rootId)),
+              charName,
+            })
+          : []
+      ),
       beta: betaOf(keys).length ? BETA_LABEL : undefined,
       labels: {
         dps: shown.some((r) => r.summary?.rotationTime) ? 'DPS' : 'DPR',
@@ -3043,9 +3050,10 @@ function VersionsShare({
             defaultValue: '{{team}} and its versions, compared',
             team: rootName,
           })}
-          fileName={`${safeName(rootName)}-versions`}
+          kind="versions"
+          teamId={rootId}
           data={data}
-          watermark={() => ({
+          watermark={(named) => ({
             app: 'Stellar Optimizer',
             version: currentRelease.version,
             generatedAt: new Date().toISOString(),
@@ -3060,7 +3068,7 @@ function VersionsShare({
               .filter((r) => !left.includes(r.id))
               .map((r) => ({
                 id: r.id,
-                name: database.teams.get(r.id)?.name,
+                name: named ? database.teams.get(r.id)?.name : undefined,
                 members: r.members,
                 rotation: writtenRotationOf(database, kqmRotationId(r.id)),
                 summary: r.summary,

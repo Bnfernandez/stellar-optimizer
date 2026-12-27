@@ -29,6 +29,7 @@ import {
   currentRelease,
   enemyDetails,
   kqmCardFace,
+  readShareStyle,
   renderCompareChart,
   renderInvestmentChart,
   safeName,
@@ -52,6 +53,7 @@ import {
 import type { TFunction } from 'i18next'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { picturedGameMode } from '../Enemy/gameMode'
 import {
   CONSTELLATIONS,
   type ComboRotation,
@@ -455,6 +457,10 @@ function useShareText(props: ShareProps) {
       charName,
       weaponName,
       setName,
+      mode: picturedGameMode(
+        t as unknown as TFunction,
+        setup.kqm?.energyCalculator
+      ),
       standard: t('page_team:teamOpt.kqm.share.standardTalents', {
         defaultValue: '{{standard}} · Talents {{talents}}',
         standard: kqmStandardText(
@@ -481,6 +487,8 @@ function shareRecord(
   s: ReturnType<typeof useShareText>,
   picture: Picture,
   beta: string[],
+  /** with the team's name */
+  named: boolean,
   extra?: Record<string, unknown>
 ) {
   const { teamId, result, setup, members, rotationTime, characterKey } = props
@@ -503,7 +511,7 @@ function shareRecord(
     gender: s.gender,
     team: {
       id: teamId,
-      name: s.teamName,
+      name: named ? s.teamName : undefined,
       members: members.map((m) => m.characterKey),
     },
     rotationTime,
@@ -556,6 +564,7 @@ export function TeamPicture({
     }))
     return {
       name: s.teamName,
+      mode: s.mode,
       members: s.keys.map((ck) => {
         const build = result.builds[ck]!
         const damage = result.after.members[ck] ?? 0
@@ -619,7 +628,8 @@ export function TeamPicture({
       },
     }
   }, [s, result, rotationTime, written, setup, enemy])
-  const watermark = () => shareRecord(database, props, s, 'team', s.beta)
+  const watermark = (named: boolean) =>
+    shareRecord(database, props, s, 'team', s.beta, named)
   return (
     <TeamPictureDialog
       title={s.t('page_team:teamOpt.kqm.share.team', 'Team card')}
@@ -627,7 +637,8 @@ export function TeamPicture({
         defaultValue: 'The KQM builds of {{team}}',
         team: s.teamName,
       })}
-      fileName={`${safeName(s.teamName)}-kqm`}
+      kind="kqm"
+      teamId={teamId}
       data={data}
       watermark={watermark}
       onClose={onClose}
@@ -648,19 +659,20 @@ function useCompareChart(
   const beta = useMemo(() => betaOf([...s.beta, ...rowKeys]), [s.beta, rowKeys])
   const data = useMemo((): CompareChartData | undefined => {
     if (!rows?.length) return undefined
+    const standard = [s.mode, s.standard].filter(Boolean).join(' · ')
     return {
       title,
       // (the team's and the member's own: the legend names them)
       subtitle: rows.some((r) => r.personal !== undefined)
-        ? s.standard
+        ? standard
         : rotationTime
           ? s.t('page_team:teamOpt.kqm.share.compareDps', {
               defaultValue: 'Team DPS · {{standard}}',
-              standard: s.standard,
+              standard,
             })
           : s.t('page_team:teamOpt.kqm.share.compareDmg', {
               defaultValue: 'Team damage · {{standard}}',
-              standard: s.standard,
+              standard,
             }),
       rows,
       member: {
@@ -842,7 +854,7 @@ function ComparePicture({
   const { data, beta } = useCompareChart(props, title, rows, rowKeys)
   const render = useMemo(() => data && (() => renderCompareChart(data)), [data])
   const watermark = () =>
-    shareRecord(database, props, s, kind, beta, {
+    shareRecord(database, props, s, kind, beta, readShareStyle().name, {
       rows: rows?.map(({ label, tag, value, base, unmet }) => ({
         label: tag ? `${label} ${tag}` : label,
         value,
@@ -1002,6 +1014,7 @@ export function InvestmentPicture({
       s,
       'constellations',
       view === 'team' ? s.beta : compare.beta,
+      readShareStyle().name,
       {
         view,
         constellations: points,
@@ -1027,7 +1040,7 @@ export function InvestmentPicture({
       alt={title}
       fileName={
         view === 'team'
-          ? `${safeName(s.teamName || 'team')}-constellation-investment`
+          ? `${readShareStyle().name && s.teamName ? safeName(s.teamName) : 'team'}-constellation-investment`
           : `${safeName(s.charName(view))}-constellations`
       }
       aspectRatio={`${COMPARE_CHART_WIDTH} / ${compareChartHeight(memberRows)}`}

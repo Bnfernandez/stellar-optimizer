@@ -16,7 +16,10 @@ export type TeamPictureMember = ShareMember &
 
 /** What a team's layouts draw */
 export type TeamPictureModel = {
+  /** none: '' */
   name: string
+  /** the game mode it was run for, when it is not the usual one */
+  mode?: string
   members: TeamPictureMember[]
   /** the team's figure: its DPS, or its damage per rotation when no rotation's length is known */
   figure: string
@@ -27,8 +30,8 @@ export type TeamPictureModel = {
   dps?: string
   seconds?: string
   rotations: ShareRotation[]
-  /** what it was worked out under: the enemy, the standard */
-  notes: string[]
+  /** what it was worked out under: the enemy, then the player's or the run's own notes */
+  foot: string
   stamp: string
   mark?: HTMLImageElement
   labels: {
@@ -47,7 +50,7 @@ export type TeamPictureModel = {
     notes: string
   }
   enemy?: string
-  standard: string
+  notes: string
 }
 
 export const pct = (share: number) =>
@@ -83,11 +86,14 @@ export type VersionPictureTeam = {
 }
 /** What the layouts comparing teams draw */
 export type VersionsPictureModel = {
+  /** none: '' */
   title: string
+  /** the game mode they were run for, when it is not the usual one */
+  mode?: string
   teams: VersionPictureTeam[]
   /** best first: each numbered by its place */
   ranked: boolean
-  notes: string[]
+  foot: string
   stamp: string
   mark?: HTMLImageElement
   labels: { dps: string; share: string; field: string; er: string }

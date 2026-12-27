@@ -6,10 +6,17 @@ import {
   type TeamPictureModel,
   type VersionsPictureModel,
 } from './model'
+import { joinNotes } from './notes'
 import { sharePalette } from './palettes'
 import type { ShareRotation } from './parts'
 
-type Drawn = { value: string; left: number; right: number; y: number }
+type Drawn = {
+  value: string
+  left: number
+  right: number
+  y: number
+  size: number
+}
 
 /** A canvas that writes down the text drawn on it, each letter about as wide as Inter's */
 function paper() {
@@ -39,7 +46,8 @@ function paper() {
     },
     measureText: (value: string) => ({ width: widthOf(value) }),
     fillText: (value: string, left: number, y: number) => {
-      if (!hidden) drawn.push({ value, left, right: left + widthOf(value), y })
+      if (!hidden && value.trim())
+        drawn.push({ value, left, right: left + widthOf(value), y, size })
     },
     save: () => saved.push(hidden),
     restore: () => {
@@ -185,6 +193,14 @@ const enemy =
   'Battle-Hardened Chimeric Shellspinner Lv. 120 · RES 10% · Pyro 60% · DEF −30%'
 const standard =
   'KQM Standard with 5★ sets, 2 rolls more · Talents 9/13/13 · Kazuha off field'
+const mode = 'Stygian Onslaught'
+/** As long as notes can be: their own lines, a word longer than any line, one without spaces */
+const TYPED = [
+  'Two targets for the first ten seconds, then the boss alone: Kokomi heals on the second one',
+  'https://example.com/a-guide-that-is-on-a-page/with-an-address-of-no-end/and-no-place-to-break-it-at-all-until-here',
+  `Mizuki${'z'.repeat(240)}`,
+  '夢見月瑞希の元素スキルは二回目の爆発の直前に使う。珊瑚宮心海は最初の二十秒だけ回復に回る',
+]
 
 const teamOf = (n: number, names = LONG): TeamPictureModel => ({
   name: 'A team whose rotation is long, and its name is longer still than that',
@@ -196,12 +212,12 @@ const teamOf = (n: number, names = LONG): TeamPictureModel => ({
   dps: '1,150,817',
   seconds: '20.6s rotation',
   rotations: rotations(n),
-  notes: [`Enemy ${enemy}`, standard],
   enemy,
-  standard,
+  notes: standard,
+  foot: joinNotes([`Enemy ${enemy}`, standard]),
   stamp: 'Stellar Optimizer v1.119.1 · 27 Dec 2026',
   mark: image,
-  labels,
+  labels: { ...labels, er: 'ER' },
 })
 const versionsOf = (n: number, names = LONG): VersionsPictureModel => ({
   title: 'A team whose rotation is long',
@@ -220,14 +236,30 @@ const versionsOf = (n: number, names = LONG): VersionsPictureModel => ({
     }
   }),
   ranked: true,
-  notes: [standard, 'Steady DPS (rot 3–4)', enemy],
+  foot: joinNotes([standard, 'Steady DPS (rot 3–4)', enemy]),
   stamp: 'Stellar Optimizer v1.119.1 · 27 Dec 2026',
   mark: image,
   labels,
 })
 
+/** Two texts over each other, by their capitals (a figure's digits stand a little closer) */
+const overlaps = (a: Drawn, b: Drawn) => {
+  const size = Math.max(a.size, b.size)
+  return (
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > size * 0.1 &&
+    Math.min(a.y, b.y) - Math.max(a.y - a.size * 0.72, b.y - b.size * 0.72) > 1
+  )
+}
+
 function expectWhole({ W, H, measured, drawn }: ReturnType<typeof pictured>) {
   expect(H).toBe(measured)
+  // (sorted, each is looked at against those that start before it ends)
+  const across = [...drawn].sort((a, b) => a.left - b.left)
+  across.forEach((a, i) => {
+    for (let j = i + 1; j < across.length && across[j].left < a.right; j++)
+      if (overlaps(a, across[j]))
+        expect.fail(`"${a.value}" and "${across[j].value}" overlap`)
+  })
   for (const { value, left, right, y } of drawn) {
     expect(value).not.toMatch(/…/)
     expect(left, value).toBeGreaterThanOrEqual(0)
@@ -267,10 +299,65 @@ describe.each(Object.entries(TEAM_LAYOUTS))('the %s layout', (id, layout) => {
       unit: 'DPR',
       line: '',
       rotations: [],
-      notes: [standard],
+      foot: standard,
     })
     expectWhole(picture)
     expect(picture.H).toBeLessThan(pictured(layout, model).H)
+  })
+
+  it.each([1, 2, 3, 4])('goes without the name of a team of %i', (n) => {
+    const model = teamOf(n)
+    const named = pictured(layout, model)
+    const picture = pictured(layout, { ...model, name: '' })
+    expectWhole(picture)
+    expect(named.has('A team whose rotation')).toBe(true)
+    expect(picture.has('A team whose rotation')).toBe(false)
+    expect(picture.has(model.figure)).toBe(true)
+    expect(picture.H).toBeLessThanOrEqual(named.H)
+  })
+
+  it.each([
+    1, 2, 3, 4,
+  ])('says the game mode of a team of %i, with a name or not', (n) => {
+    const model = teamOf(n)
+    expect(pictured(layout, model).has(mode)).toBe(false)
+    for (const over of [{}, { name: '' }, { seconds: undefined, line: '' }]) {
+      const picture = pictured(layout, { ...model, mode, ...over })
+      expectWhole(picture)
+      expect(picture.drawn.filter((t) => t.value.includes(mode))).toHaveLength(
+        1
+      )
+    }
+  })
+
+  it('has long notes whole, on lines of their own', () => {
+    const notes = TYPED.join('\n')
+    const model = teamOf(4)
+    const picture = pictured(layout, {
+      ...model,
+      notes,
+      foot: joinNotes([`Enemy ${enemy}`, notes]),
+    })
+    expectWhole(picture)
+    for (const line of TYPED) expect(picture.has(line), line).toBe(true)
+    for (const { value } of picture.drawn)
+      expect(
+        TYPED.filter((line) => value.includes(line.slice(0, 6))).length
+      ).toBeLessThan(2)
+  })
+
+  it('has no place for notes when there are none', () => {
+    const model = teamOf(4)
+    const picture = pictured(layout, {
+      ...model,
+      enemy: undefined,
+      notes: '',
+      foot: '',
+    })
+    expectWhole(picture)
+    expect(picture.has(labels.notes)).toBe(false)
+    expect(picture.has(model.stamp)).toBe(true)
+    expect(picture.H).toBeLessThanOrEqual(pictured(layout, model).H)
   })
 })
 
@@ -309,6 +396,34 @@ describe.each(
     const { W, H } = pictured(layout, versionsOf(n))
     expect(W / H).toBeGreaterThan(0.45)
     expect(W / H).toBeLessThan(2.4)
+  })
+
+  it('goes without the name, and says the game mode with it or without', () => {
+    const model = versionsOf(4)
+    const plain = pictured(layout, model)
+    const unnamed = pictured(layout, { ...model, title: '' })
+    expect(plain.has(model.title)).toBe(true)
+    expect(plain.has(mode)).toBe(false)
+    expect(unnamed.has(model.title)).toBe(false)
+    expect(unnamed.H).toBeLessThan(plain.H)
+    for (const picture of [
+      unnamed,
+      pictured(layout, { ...model, mode }),
+      pictured(layout, { ...model, title: '', mode }),
+    ])
+      expectWhole(picture)
+    expect(pictured(layout, { ...model, mode }).has(mode)).toBe(true)
+    expect(pictured(layout, { ...model, title: '', mode }).has(mode)).toBe(true)
+  })
+
+  it('has long notes whole, and no place for them when there are none', () => {
+    const model = versionsOf(4)
+    const long = pictured(layout, { ...model, foot: TYPED.join('\n') })
+    expectWhole(long)
+    for (const line of TYPED) expect(long.has(line), line).toBe(true)
+    const none = pictured(layout, { ...model, foot: '' })
+    expectWhole(none)
+    expect(none.H).toBeLessThanOrEqual(pictured(layout, model).H)
   })
 
   it('numbers the teams only when they are ranked', () => {

@@ -13,6 +13,7 @@ describe('the saved look of the share pictures', () => {
       team: 'lineup',
       versions: 'ranking',
       colors: 'forest',
+      name: false,
     } as const
     saveShareStyle(style)
     expect(readShareStyle()).toEqual(style)
@@ -24,10 +25,27 @@ describe('the saved look of the share pictures', () => {
       team: 'lineup',
       versions: 'lineup',
       colors: 'lantern',
+      name: true,
     })
-    saveShareStyle({ team: 'rows', versions: 'cards', colors: 'snow' })
+    saveShareStyle({
+      team: 'rows',
+      versions: 'cards',
+      colors: 'snow',
+      name: true,
+    })
     expect(localStorage.getItem('share_sheet_theme')).toBeNull()
     expect(readShareStyle().team).toBe('rows')
+  })
+
+  it('has the team’s name unless it was turned off', () => {
+    const look = { team: 'rows', versions: 'sheet', colors: 'snow' }
+    localStorage.setItem('share_style', JSON.stringify(look))
+    expect(readShareStyle().name).toBe(true)
+    localStorage.setItem(
+      'share_style',
+      JSON.stringify({ ...look, name: false })
+    )
+    expect(readShareStyle()).toEqual({ ...look, name: false })
   })
 
   it('leaves out what it does not know', () => {

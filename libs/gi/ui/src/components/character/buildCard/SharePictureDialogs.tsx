@@ -1,7 +1,8 @@
 import { Box } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useCallback, useMemo } from 'react'
-import { CardImageDialog } from './BuildCardButton'
+import { CardImageDialog, safeName } from './BuildCardButton'
+import { PictureWords, usePictureNotes } from './PictureWords'
 import {
   KQM_CARD_RATIO,
   type KqmCardData,
@@ -24,10 +25,12 @@ import {
 type PictureDialogProps = {
   title: string
   alt: string
-  /** without its date and extension */
-  fileName: string
-  /** a hidden record of how the picture was made (`CardImageDialog`) */
-  watermark?: () => unknown
+  /** what it is, for its file's name: "kqm" saves as "Furina-kqm-2026-12-27.png" */
+  kind: string
+  /** the team it is of: its notes, once edited, are kept for it while the page is open */
+  teamId: string
+  /** a hidden record of how the picture was made (`CardImageDialog`), with the team's name or not */
+  watermark?: (named: boolean) => unknown
   onClose: () => void
 }
 
@@ -37,22 +40,35 @@ const THUMB = 0.24
 /** A team's result as a picture to share, in one of its layouts and any of the colors */
 export function TeamPictureDialog({
   data,
+  kind,
+  teamId,
+  watermark,
   ...props
 }: PictureDialogProps & {
   /** (kept between renders: a new one is drawn again) */
   data: KqmCardData
 }) {
   const [style, setStyle] = useShareStyle('team')
-  const { colors } = style
-  const render = useMemo(() => () => renderKqmCard(data, style), [data, style])
+  const { colors, name = true } = style
+  const notes = usePictureNotes(`${kind} ${teamId}`, data.notes)
+  const shown = useMemo(
+    () => ({ ...data, notes: notes.drawn }),
+    [data, notes.drawn]
+  )
+  const render = useMemo(
+    () => () => renderKqmCard(shown, style),
+    [shown, style]
+  )
   const thumb = useCallback(
     (layout: TeamLayoutId) =>
-      renderKqmCard(data, { layout, colors }, THUMB, true),
-    [data, colors]
+      renderKqmCard(shown, { layout, colors, name }, THUMB, true),
+    [shown, colors, name]
   )
   return (
     <CardImageDialog
       {...props}
+      fileName={`${name ? safeName(data.name) : 'team'}-${kind}`}
+      watermark={watermark && (() => watermark(name))}
       aspectRatio={KQM_CARD_RATIO}
       render={render}
       side={
@@ -64,6 +80,13 @@ export function TeamPictureDialog({
           thumb={thumb}
         />
       }
+      words={
+        <PictureWords
+          name={name}
+          onName={(name) => setStyle({ ...style, name })}
+          notes={notes}
+        />
+      }
     />
   )
 }
@@ -71,6 +94,9 @@ export function TeamPictureDialog({
 /** Teams compared in a picture to share, in one of its layouts and any of the colors */
 export function VersionsPictureDialog({
   data,
+  kind,
+  teamId,
+  watermark,
   children,
   ...props
 }: PictureDialogProps & {
@@ -80,19 +106,26 @@ export function VersionsPictureDialog({
   children?: ReactNode
 }) {
   const [style, setStyle] = useShareStyle('versions')
-  const { colors } = style
+  const { colors, name = true } = style
+  const notes = usePictureNotes(`${kind} ${teamId}`, data.notes)
+  const shown = useMemo(
+    () => ({ ...data, notes: notes.drawn }),
+    [data, notes.drawn]
+  )
   const render = useMemo(
-    () => () => renderVersionsCard(data, style),
-    [data, style]
+    () => () => renderVersionsCard(shown, style),
+    [shown, style]
   )
   const thumb = useCallback(
     (layout: VersionsLayoutId) =>
-      renderVersionsCard(data, { layout, colors }, THUMB, true),
-    [data, colors]
+      renderVersionsCard(shown, { layout, colors, name }, THUMB, true),
+    [shown, colors, name]
   )
   return (
     <CardImageDialog
       {...props}
+      fileName={`${name ? safeName(data.title) : 'team'}-${kind}`}
+      watermark={watermark && (() => watermark(name))}
       aspectRatio={KQM_CARD_RATIO}
       render={render}
       side={
@@ -120,6 +153,13 @@ export function VersionsPictureDialog({
             </Box>
           )}
         </>
+      }
+      words={
+        <PictureWords
+          name={name}
+          onName={(name) => setStyle({ ...style, name })}
+          notes={notes}
+        />
       }
     />
   )

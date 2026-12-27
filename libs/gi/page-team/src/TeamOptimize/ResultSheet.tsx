@@ -30,7 +30,6 @@ import {
   enemyDetails,
   kqmCardFace,
   quickTooltipProps,
-  safeName,
   TeamPictureDialog,
   tcPieces,
   WeaponDetails,
@@ -50,6 +49,7 @@ import type { TFunction } from 'i18next'
 import type { MouseEvent, ReactNode } from 'react'
 import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { picturedGameMode } from '../Enemy/gameMode'
 import { cardRotations } from './cardTurns'
 import { formatRateFull, mainStatCaption } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
@@ -1113,6 +1113,7 @@ export function SheetPictureDialog({
   const name = new Map(names.map((n) => [n.characterKey, n.name]))
   const data: KqmCardData = {
     name: teamName,
+    mode: picturedGameMode(t as never, runTeamOpt.energyCalculator),
     members: rows.map((row) => ({
       ...kqmCardFace(row.characterKey, gender),
       name: name.get(row.characterKey) ?? row.characterKey,
@@ -1194,7 +1195,8 @@ export function SheetPictureDialog({
         defaultValue: 'The builds and rotation of {{team}}',
         team: teamName,
       })}
-      fileName={`${safeName(teamName)}-sheet`}
+      kind="sheet"
+      teamId={teamId}
       data={shown}
       onClose={onClose}
     />

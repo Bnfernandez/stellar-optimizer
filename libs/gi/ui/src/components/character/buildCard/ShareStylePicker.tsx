@@ -26,7 +26,7 @@ import {
   type VersionsLayoutId,
 } from './share/style'
 
-/** How a share picture looks, kept on this device: a layout a picture, the colors for both */
+/** How a share picture looks, kept on this device: a layout a picture, the rest for both */
 export function useShareStyle<P extends 'team' | 'versions'>(picture: P) {
   const [saved, setSaved] = useState(readShareStyle)
   const style = useMemo(
@@ -34,18 +34,29 @@ export function useShareStyle<P extends 'team' | 'versions'>(picture: P) {
       ({
         layout: saved[picture],
         colors: saved.colors,
+        name: saved.name,
       }) as ShareStyle<SavedShareStyle[P]>,
     [saved, picture]
   )
   const setStyle = useCallback(
-    ({ layout, colors }: ShareStyle<SavedShareStyle[P]>) => {
-      const next = { ...readShareStyle(), [picture]: layout, colors }
+    ({ layout, colors, name = true }: ShareStyle<SavedShareStyle[P]>) => {
+      const next = { ...readShareStyle(), [picture]: layout, colors, name }
       saveShareStyle(next)
       setSaved(next)
     },
     [picture]
   )
   return [style, setStyle] as const
+}
+
+/** Whether pictures have the team's name, for one without layouts and colors of its own */
+export function useShareName() {
+  const [name, setName] = useState(() => readShareStyle().name)
+  const pick = useCallback((name: boolean) => {
+    saveShareStyle({ ...readShareStyle(), name })
+    setName(name)
+  }, [])
+  return [name, pick] as const
 }
 
 const layoutNames = (

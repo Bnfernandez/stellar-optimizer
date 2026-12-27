@@ -72,14 +72,23 @@ function drawVersionsSheet(k: ShareKit, s: VersionsPictureModel): number {
     cells.push([x, y, cw, h])
   }
   let y = M
-  cell(M, y, w, HEAD, p.head)
-  k.block(s.title, M + 20, y + 6, w - 40, HEAD - 12, {
-    size: 31,
-    min: 18,
-    weight: 780,
-    lines: 2,
-  })
-  y += HEAD
+  if (s.title || s.mode) {
+    cell(M, y, w, HEAD, p.head)
+    const aside = { size: 21, weight: 720 }
+    const asideW = s.title && s.mode ? k.width(s.mode, aside) + 32 : 0
+    k.block(s.title || s.mode!, M + 20, y + 6, w - 40 - asideW, HEAD - 12, {
+      size: s.title ? 31 : 27,
+      min: 18,
+      weight: 780,
+      lines: 2,
+    })
+    if (asideW)
+      k.text(s.mode!, M + w - 20, k.middle(y + HEAD / 2, aside.size), {
+        ...aside,
+        align: 'right',
+      })
+    y += HEAD
+  }
 
   const rows = s.teams.map((team) => measureRow(k, team, turnsWidth(cols)))
   for (let i = 0; i < down; i++) {
@@ -104,7 +113,7 @@ function drawVersionsSheet(k: ShareKit, s: VersionsPictureModel): number {
     k.ctx.fillRect(r, t, 1, b - t)
   }
   y += 14
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w)
   return y + 18
 }
 

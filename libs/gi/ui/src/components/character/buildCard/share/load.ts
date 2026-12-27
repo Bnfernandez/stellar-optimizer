@@ -6,6 +6,7 @@ import type {
 import { loadImage, loadShareFont } from '../shareStyle'
 import { elementHue } from './elements'
 import type { TeamPictureModel, VersionsPictureModel } from './model'
+import { joinNotes } from './notes'
 
 /** The members whose splash art a layout draws, `small`: from its small copy */
 export type ArtNeed = { art?: 'main' | 'all'; small?: boolean }
@@ -61,19 +62,18 @@ export async function teamModel(
   const { labels, total, dps, seconds, enemy, notes } = data
   return {
     name: data.name,
+    mode: data.mode,
     members,
     figure: dps ?? total,
     unit: dps ? labels.dps : labels.dpr,
-    line: [dps && `${total} ${labels.dpr}`, seconds]
-      .filter(Boolean)
-      .join('  ·  '),
+    line: joinNotes([dps && `${total} ${labels.dpr}`, seconds]),
     total,
     dps,
     seconds,
     rotations: data.rotations.filter((r) => r.turns.length),
     enemy,
-    standard: notes,
-    notes: [enemy ? `${labels.enemy} ${enemy}` : '', notes].filter(Boolean),
+    notes,
+    foot: joinNotes([enemy && `${labels.enemy} ${enemy}`, notes]),
     stamp: labels.siteName,
     mark,
     labels,
@@ -103,13 +103,14 @@ export async function versionsModel(
   const best = Math.max(...data.teams.map((team) => team.value), 0) || 1
   return {
     title: data.title,
+    mode: data.mode,
     teams: teams.map((team) => ({
       ...team,
       ratio: team.value / best,
       rotations: team.rotations.filter((r) => r.turns.length),
     })),
     ranked: !!data.ranked,
-    notes: data.notes,
+    foot: data.notes,
     stamp: data.labels.stamp,
     mark,
     labels: data.labels,

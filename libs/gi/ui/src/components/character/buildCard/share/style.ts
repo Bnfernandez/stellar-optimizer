@@ -26,18 +26,22 @@ export type VersionsLayoutId = (typeof VERSIONS_LAYOUT_IDS)[number]
 export type ShareStyle<L extends string = TeamLayoutId> = {
   layout: L
   colors: ShareColorId
+  /** false: without the team's name */
+  name?: boolean
 }
 
-/** What is kept on this device: a layout a picture, the colors for both */
+/** What is kept on this device: a layout a picture, the rest for both */
 export type SavedShareStyle = {
   team: TeamLayoutId
   versions: VersionsLayoutId
   colors: ShareColorId
+  name: boolean
 }
 export const DEFAULT_SHARE_STYLE: SavedShareStyle = {
   team: 'sheet',
   versions: 'cards',
   colors: 'paper',
+  name: true,
 }
 
 const STYLE_KEY = 'share_style'
@@ -70,15 +74,16 @@ export function readShareStyle(): SavedShareStyle {
   try {
     const saved = localStorage.getItem(STYLE_KEY)
     if (saved) {
-      const { team, versions, colors } = JSON.parse(saved)
+      const { team, versions, colors, name } = JSON.parse(saved)
       return {
         team: oneOf(TEAM_LAYOUT_IDS, team, base.team),
         versions: oneOf(VERSIONS_LAYOUT_IDS, versions, base.versions),
         colors: isShareColor(colors) ? colors : base.colors,
+        name: name !== false,
       }
     }
     const old = FROM_THEME[localStorage.getItem(THEME_KEY) ?? '']
-    if (old) return { team: old[0], versions: old[1], colors: old[2] }
+    if (old) return { ...base, team: old[0], versions: old[1], colors: old[2] }
   } catch {
     // (no storage, or not what was written)
   }

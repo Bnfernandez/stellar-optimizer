@@ -136,6 +136,7 @@ export function CardImageDialog({
   watermark,
   header,
   side,
+  words,
   placeholder,
   onClose,
   children,
@@ -166,6 +167,8 @@ export function CardImageDialog({
    * the next.
    */
   side?: ReactNode
+  /** what the picture says, to change before it is copied or saved: beside those buttons */
+  words?: ReactNode
   /**
    * shown in the picture's place while there is nothing to draw (`render` undefined): what to set
    * before it is made; absent: a placeholder of the picture's shape
@@ -198,6 +201,10 @@ export function CardImageDialog({
   const watermarkRef = useRef(watermark)
   watermarkRef.current = watermark
   const hasRenderedRef = useRef(false)
+  /** The drawing under way or the last one: nothing if it failed or another took its place */
+  const drawingRef = useRef<Promise<HTMLCanvasElement | undefined>>()
+  /** What it drew: nothing while it is under way */
+  const drawnRef = useRef<HTMLCanvasElement>()
   // Cache the encoded (and watermarked) blob per rendered canvas so preview shows immediately
   // without blocking on slow PNG compression.
   const blobTaskRef = useRef<
@@ -237,6 +244,11 @@ export function CardImageDialog({
     if (!render) return
     let cancelled = false
     let bgTimer: ReturnType<typeof setTimeout> | undefined
+    let settle: (drawn?: HTMLCanvasElement) => void = () => {}
+    drawnRef.current = undefined
+    drawingRef.current = new Promise((resolve) => {
+      settle = resolve
+    })
     setBusy(true)
     setError(undefined)
     const timer = setTimeout(
@@ -245,10 +257,12 @@ export function CardImageDialog({
           .then((drawn) => {
             if (cancelled) return
             hasRenderedRef.current = true
+            drawnRef.current = drawn
             blobTaskRef.current = undefined
             setBlobState(undefined)
             setCanvas(drawn)
             setBusy(false)
+            settle(drawn)
             // Pre-encode lazily after the canvas paints so Download/Copy/Share stay instant
             // without stalling interactive checkbox/order edits.
             bgTimer = setTimeout(() => {
@@ -265,27 +279,43 @@ export function CardImageDialog({
             console.error(e)
             setError({ step: 'draw', detail: String(e?.message ?? e) })
             setBusy(false)
+            settle()
           }),
       hasRenderedRef.current ? 80 : 0
     )
     return () => {
       cancelled = true
+      settle()
       clearTimeout(timer)
       if (bgTimer) clearTimeout(bgTimer)
     }
   }, [render, format, encodeCanvas, fontIn])
 
+  /** The picture as it is now set: once drawn, if that is still under way */
+  const latestCanvas = async () => {
+    let drawing: typeof drawingRef.current
+    let drawn: HTMLCanvasElement | undefined
+    do {
+      drawing = drawingRef.current
+      drawn = await drawing
+    } while (drawing !== drawingRef.current)
+    return drawn
+  }
+
   const readyBlob =
     blobState && blobState.canvas === canvas ? blobState.blob : undefined
+  /** (right after a change this render's own is still the picture before it) */
+  const upToDate = () => !!canvas && drawnRef.current === canvas
   const fullName = `${fileName}-${new Date().toISOString().slice(0, 10)}.${format === 'jpeg' ? 'jpg' : 'png'}`
 
   const ensureBlob = async () => {
-    if (!canvas) return undefined
-    if (readyBlob) return readyBlob
+    if (readyBlob && upToDate()) return readyBlob
     setExporting(true)
     try {
-      const blob = await encodeCanvas(canvas, format)
-      setBlobState({ canvas, blob })
+      const drawn = await latestCanvas()
+      if (!drawn) return undefined
+      const blob = await encodeCanvas(drawn, format)
+      setBlobState({ canvas: drawn, blob })
       return blob
     } finally {
       setExporting(false)
@@ -310,10 +340,10 @@ export function CardImageDialog({
   }
   const shareFile = useMemo(
     () =>
-      readyBlob && touch
+      readyBlob && touch && !busy
         ? new File([readyBlob], fullName, { type: readyBlob.type })
         : undefined,
-    [readyBlob, touch, fullName]
+    [readyBlob, touch, busy, fullName]
   )
   const canShare =
     touch &&
@@ -329,11 +359,13 @@ export function CardImageDialog({
     setError(undefined)
     try {
       const file =
-        shareFile ??
+        (upToDate() && shareFile) ||
         (await ensureBlob().then(
           (b) => b && new File([b], fullName, { type: b.type })
         ))
       if (!file) return
+      // (drawn and encoded for longer than a tap counts: it is ready for the next one)
+      if (navigator.userActivation && !navigator.userActivation.isActive) return
       await navigator.share({ files: [file], title })
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') failed('share', e)
@@ -343,21 +375,22 @@ export function CardImageDialog({
     if (!canvas) return
     setError(undefined)
     try {
-      const pngPromise =
-        format === 'png'
-          ? readyBlob
-            ? Promise.resolve(readyBlob)
-            : encodeCanvas(canvas, 'png')
-          : new Promise<Blob>((resolve, reject) =>
-              canvas.toBlob(
-                (b) => (b ? resolve(b) : reject(new Error('No image'))),
-                'image/png'
-              )
-            )
+      const png = async () => {
+        if (format === 'png' && readyBlob && upToDate()) return readyBlob
+        const drawn = await latestCanvas()
+        if (!drawn) throw new Error('No image')
+        if (format === 'png') return encodeCanvas(drawn, 'png')
+        return new Promise<Blob>((resolve, reject) =>
+          drawn.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('No image'))),
+            'image/png'
+          )
+        )
+      }
       // Passing the Promise directly keeps the browser user-gesture active even if encoding is
       // still finishing.
       await navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': pngPromise }),
+        new ClipboardItem({ 'image/png': png() }),
       ])
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -386,6 +419,10 @@ export function CardImageDialog({
         'This browser didn’t let the site copy the picture. Download it instead.'
       ),
     }[error.step]
+
+  /** (one being drawn again is waited for) */
+  const blocked =
+    !canvas || exporting || error?.step === 'draw' || (!!placeholder && !render)
 
   const zoomLabel = zoomed
     ? t('buildCard.zoomOut', 'Fit to screen')
@@ -546,20 +583,31 @@ export function CardImageDialog({
             display: 'flex',
             gap: 1,
             justifyContent: 'flex-end',
+            alignItems: 'center',
             flexWrap: 'wrap',
             py: 1.5,
             '&:last-child': { pb: 1.5 },
           }}
         >
+          {words && (
+            <Box
+              sx={{
+                flex: { xs: '1 1 100%', md: '1 1 0' },
+                minWidth: 0,
+                mr: { md: 2 },
+                mb: { xs: 0.5, md: 0 },
+              }}
+            >
+              {words}
+            </Box>
+          )}
           {canCopyImage() && (
             <Button
               variant="outlined"
               color="inherit"
               startIcon={canShare ? undefined : <ContentCopyIcon />}
               onClick={copy}
-              disabled={
-                !canvas || busy || exporting || (!!placeholder && !render)
-              }
+              disabled={blocked}
               aria-label={
                 canShare
                   ? copied
@@ -587,9 +635,7 @@ export function CardImageDialog({
             color={canShare ? 'inherit' : undefined}
             startIcon={<DownloadIcon />}
             onClick={download}
-            disabled={
-              !canvas || busy || exporting || (!!placeholder && !render)
-            }
+            disabled={blocked}
           >
             {format === 'jpeg'
               ? t('buildCard.downloadJpg', 'Download JPG')
@@ -600,7 +646,7 @@ export function CardImageDialog({
               variant="contained"
               startIcon={<IosShareRoundedIcon />}
               onClick={share}
-              disabled={busy || exporting}
+              disabled={blocked}
             >
               {t('buildCard.share', 'Share')}
             </Button>

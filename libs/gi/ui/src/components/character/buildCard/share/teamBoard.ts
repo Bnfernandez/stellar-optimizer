@@ -8,6 +8,7 @@ import {
   type TeamPictureModel,
   weaponName,
 } from './model'
+import { drawMode } from './notes'
 import { mix } from './palettes'
 import { drawFoot, drawRotations } from './parts'
 
@@ -25,7 +26,7 @@ function drawBoard(k: ShareKit, s: TeamPictureModel): number {
   const n = s.members.length
   const cols = n >= 3 ? 2 : 1
   const rows = Math.ceil(n / cols)
-  const tileH = n === 1 ? 292 : TILE
+  const tileH = n === 1 ? (s.mode ? 318 : 292) : TILE
   const H = rows * tileH + (rows - 1) * GAP
   const y0 = M
 
@@ -35,14 +36,16 @@ function drawBoard(k: ShareKit, s: TeamPictureModel): number {
   const inner = SIDE - 52
   const title = { size: 28, min: 17, weight: 760, lines: 3 } as const
   const f = k.fit(s.name, inner, title, n === 1 ? 60 : 84)
-  const th = f.lines.length * f.size * 1.22
+  const th = s.name ? f.lines.length * f.size * 1.22 : 0
   k.block(s.name, x, y0 + 24, inner, th, { ...title, size: f.size })
   const legend = n * 34
   const barY = y0 + H - 24 - legend - 32
   const size = 74
   const figure = { size, weight: 820, tracking: -size * 0.035 }
   const unit = { size: 26, weight: 700, color: p.muted }
-  const under = s.line ? 46 : 12
+  const mode = (at: number) =>
+    drawMode(k, s.mode, s.line, x, at, inner, { size: 17 })
+  const under = k.measured(() => mode(0)) + 25
   const free = barY - (y0 + 24 + th) - size * 0.73 - under
   const base = y0 + 24 + th + size * 0.73 + free * 0.45
   const fw = k.text(s.figure, x - 3, base, {
@@ -51,14 +54,7 @@ function drawBoard(k: ShareKit, s: TeamPictureModel): number {
     min: 44,
   })
   k.text(s.unit, x + fw + 8, base, unit)
-  if (s.line)
-    k.text(s.line, x, base + 34, {
-      size: 17,
-      weight: 550,
-      color: p.muted,
-      max: inner,
-      min: 12,
-    })
+  mode(base + 20)
   // (one element's second, third… member in another shade of it)
   const inks = s.members.map((m, i) => {
     const ink = k.ink(m.hue)
@@ -165,7 +161,7 @@ function drawBoard(k: ShareKit, s: TeamPictureModel): number {
     drawRotations(k, s.rotations, s.members, M + 26, y + 20, w - 52)
     y += h + 16
   }
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M + 6, y, w - 12)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M + 6, y, w - 12)
   return y + 22
 }
 

@@ -24,7 +24,13 @@ function drawRows(k: ShareKit, s: TeamPictureModel): number {
   y +=
     drawHead(
       k,
-      { title: s.name, line: s.line, figure: s.figure, unit: s.unit },
+      {
+        title: s.name,
+        mode: s.mode,
+        line: s.line,
+        figure: s.figure,
+        unit: s.unit,
+      },
       M,
       y,
       w
@@ -116,7 +122,7 @@ function drawRows(k: ShareKit, s: TeamPictureModel): number {
   y += 14
   const rotations = drawRotations(k, s.rotations, s.members, M, y, w)
   y += rotations ? rotations + 22 : 0
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w)
   return y + 28
 }
 

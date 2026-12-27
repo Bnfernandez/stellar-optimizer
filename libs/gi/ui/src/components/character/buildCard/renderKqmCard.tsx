@@ -65,6 +65,8 @@ export type CardOpener = {
 /** Everything a team's picture shows, as plain text and image URLs */
 export type KqmCardData = {
   name: string
+  /** the game mode it was run for, when it is not the usual one ("Stygian Onslaught") */
+  mode?: string
   members: KqmCardMember[]
   /** the team's damage per rotation, and per second when the rotation's length is known */
   total: string
@@ -76,6 +78,7 @@ export type KqmCardData = {
   rotations: ShareRotation[]
   /** the enemy, in one line (`enemyDetails`) */
   enemy?: string
+  /** what else to know of it (`joinNotes`) */
   notes: string
   /** it shows unreleased content: this name ("7.3 beta v5") over the whole sheet; absent: none */
   beta?: string
@@ -130,7 +133,7 @@ export const teamCardHue = (data: KqmCardData) => {
  */
 export async function renderKqmCard(
   data: KqmCardData,
-  { layout, colors }: ShareStyle = {
+  { layout, colors, name = true }: ShareStyle = {
     layout: DEFAULT_SHARE_STYLE.team,
     colors: DEFAULT_SHARE_STYLE.colors,
   },
@@ -138,7 +141,10 @@ export async function renderKqmCard(
   small = false
 ): Promise<HTMLCanvasElement> {
   const drawn = TEAM_LAYOUTS[layout]
-  const model = await teamModel(data, { art: drawn.art, small })
+  const model = await teamModel(name ? data : { ...data, name: '' }, {
+    art: drawn.art,
+    small,
+  })
   const palette = sharePalette(colors, teamCardHue(data))
   return drawPicture(drawn, model, palette, scale, data.beta)
 }

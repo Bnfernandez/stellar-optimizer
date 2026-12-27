@@ -9,6 +9,7 @@ import {
   type TeamPictureModel,
   weaponName,
 } from './model'
+import { drawMode } from './notes'
 import { fade } from './palettes'
 import { drawFoot, drawRotations } from './parts'
 
@@ -46,8 +47,10 @@ function drawSpotlight(k: ShareKit, s: TeamPictureModel, height = 0): number {
     const title = { size: 34, min: 22, weight: 780, lines: 2 } as const
     const fitted = k.fit(s.name, w, title)
     const titleH = fitted.lines.length * fitted.size * 1.22
-    k.block(s.name, x, y, w, titleH, { ...title, size: fitted.size })
-    y += titleH + 4
+    if (s.name) {
+      k.block(s.name, x, y, w, titleH, { ...title, size: fitted.size })
+      y += titleH + 4
+    }
     const base = y + FIGURE * 0.86
     const fw = k.text(s.figure, x - 4, base, {
       size: FIGURE,
@@ -59,16 +62,8 @@ function drawSpotlight(k: ShareKit, s: TeamPictureModel, height = 0): number {
       weight: 700,
       color: p.muted,
     })
-    y = base + 28
-    if (s.line) {
-      k.text(s.line, x, base + 46, {
-        size: 19,
-        weight: 550,
-        color: p.muted,
-        max: w,
-      })
-      y = base + 66
-    }
+    const under = drawMode(k, s.mode, s.line, x, base + 26, w)
+    y = base + 28 + (under && under + 9)
     for (const m of s.members) {
       drawMember(k, s, m, x, y, w)
       y += ROW
@@ -80,7 +75,7 @@ function drawSpotlight(k: ShareKit, s: TeamPictureModel, height = 0): number {
   }
 
   // (a small team's figures stand in the middle of the art's height)
-  const foot = (y: number) => drawFoot(k, s.notes, s.stamp, s.mark, x, y, w, 16)
+  const foot = (y: number) => drawFoot(k, s.foot, s.stamp, s.mark, x, y, w, 16)
   if (!height) {
     const used = figures(TOP) + 22 + foot(0) + 26
     return Math.max(minHeight(s.members.length), TOP + used)
@@ -135,7 +130,11 @@ function drawMember(
   })
   k.item(setsName(m), setIcons(m), gearX, cy + 1, gearW, 37, item)
   const sx = x + w - SHARE_W
-  k.text(pct(m.share), sx, cy + 3, { size: 25, weight: 800, tracking: -0.5 })
+  k.text(pct(m.share), sx, cy + 3, {
+    size: 25,
+    weight: 800,
+    tracking: -0.5,
+  })
   const er = { size: 17, weight: 650, align: 'right' } as const
   const erW = k.text(m.er, x + w, cy + 3, er)
   k.text(s.labels.er, x + w - erW - 5, cy + 3, {

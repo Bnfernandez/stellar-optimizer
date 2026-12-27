@@ -8,6 +8,7 @@ import {
   type TeamPictureModel,
   weaponName,
 } from './model'
+import { drawMode, noteLines } from './notes'
 import { drawStamp, drawTurnLines } from './parts'
 
 const M = 28
@@ -42,17 +43,21 @@ function drawSheet(k: ShareKit, s: TeamPictureModel): number {
   }
   const heading = { size: 20, weight: 700 }
 
-  // the team, its DPS
+  // the team, its DPS (without its name: the game mode and the rotation's length lead)
   let y = M
-  cell(M, y, tableX - M, TITLE, p.head)
-  k.block(s.name, M + 22, y + 7, tableX - M - 44, TITLE - 14, {
-    size: 32,
-    min: 18,
-    near: 26,
-    weight: 780,
-    lines: 2,
-  })
-  cell(tableX, y, W - M - tableX, TITLE, p.head)
+  const title = s.name || [s.mode, s.seconds].filter(Boolean).join(' · ')
+  if (title) {
+    cell(M, y, tableX - M, TITLE, p.head)
+    k.block(title, M + 22, y + 7, tableX - M - 44, TITLE - 14, {
+      size: s.name ? 32 : 28,
+      min: 18,
+      near: s.name ? 26 : 22,
+      weight: s.name ? 780 : 720,
+      lines: 2,
+    })
+  }
+  const figureX = title ? tableX : M
+  cell(figureX, y, W - M - figureX, TITLE, p.head)
   const unit = { size: 22, weight: 700, color: p.muted }
   const unitW = k.width(s.unit, unit)
   const right = W - M - 20
@@ -66,14 +71,11 @@ function drawSheet(k: ShareKit, s: TeamPictureModel): number {
     tracking: -1.4,
     align: 'right',
   })
-  if (s.seconds)
-    k.text(s.seconds, tableX + 20, k.middle(y + TITLE / 2, 20), {
-      size: 20,
-      weight: 600,
-      color: p.muted,
-      max: 230,
-      min: 14,
-    })
+  if (s.name) {
+    const aside = (at: number) =>
+      drawMode(k, s.mode, s.seconds ?? '', tableX + 20, at, 230, { size: 20 })
+    aside(y + (TITLE - k.measured(() => aside(0))) / 2)
+  }
   y += TITLE
 
   // the members: face, weapon, sets
@@ -198,36 +200,43 @@ function drawSheet(k: ShareKit, s: TeamPictureModel): number {
     y += h
   }
 
-  // what it was run under: the enemy and the standard side by side
-  const facts: [string, string][] = [
-    ...(s.enemy ? [[s.labels.enemy, s.enemy] as [string, string]] : []),
-    [s.labels.notes, s.standard],
-  ]
-  const factH = 52
+  // what it was run under: the enemy and the notes, side by side where each fits one line
+  const facts = [
+    [s.labels.enemy, s.enemy],
+    [s.labels.notes, s.notes],
+  ].filter((fact): fact is [string, string] => !!fact[1])
   const type = { size: 18, weight: 550 }
-  const needed = facts.map(([, value]) => k.width(value, type) + 40)
+  const lead = 27
+  const needed = facts.map(([, value]) => k.width(value, type) + 41)
   const room = w - facts.length * LABEL
-  const oneRow = needed.reduce((a, b) => a + b, 0) <= room
   const extra = (room - needed.reduce((a, b) => a + b, 0)) / facts.length
+  const oneRow = extra >= 0 && !facts.some(([, value]) => value.includes('\n'))
   let fx = M
   facts.forEach(([name, value], i) => {
     const vw = oneRow ? needed[i] + extra : w - LABEL
-    cell(fx, y, LABEL, factH, p.head)
-    k.block(name, fx + 12, y, LABEL - 24, factH, {
+    const lines = noteLines(k, value, vw - 40, type)
+    const h = lines.length * lead + 25
+    cell(fx, y, LABEL, h, p.head)
+    k.block(name, fx + 12, y, LABEL - 24, h, {
       ...heading,
       min: 14,
       align: 'center',
     })
-    cell(fx + LABEL, y, vw, factH, p.panel)
-    k.block(value, fx + LABEL + 20, y, vw - 40, factH, {
-      ...type,
-      min: 13,
-      align: 'center',
-    })
+    cell(fx + LABEL, y, vw, h, p.panel)
+    lines.forEach((line, j) =>
+      k.text(
+        line,
+        fx + LABEL + vw / 2,
+        k.middle(y + 12.5 + (j + 0.5) * lead, 18),
+        {
+          ...type,
+          align: 'center',
+        }
+      )
+    )
     if (oneRow) fx += LABEL + vw
-    else y += factH
+    if (!oneRow || i === facts.length - 1) y += h
   })
-  if (oneRow) y += factH
 
   // the grid over the cells, each line drawn once
   k.ctx.fillStyle = p.line

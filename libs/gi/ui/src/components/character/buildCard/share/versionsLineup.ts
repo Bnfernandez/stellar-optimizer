@@ -21,7 +21,7 @@ function drawVersionsLineup(k: ShareKit, s: VersionsPictureModel): number {
   const w = lineupWidth(n) - 2 * M
   const cw = (w - (cols - 1) * GAP) / cols
   let y = 28
-  y += drawTitle(k, s.title, M, y, w) + 16
+  y += drawTitle(k, s, M, y, w)
   s.teams.forEach((team, i) => {
     const x = M + cellX(i, n, cols, cw + GAP)
     const top = y + Math.floor(i / cols) * (ART + BAND + GAP)
@@ -81,7 +81,7 @@ function drawVersionsLineup(k: ShareKit, s: VersionsPictureModel): number {
       })
   })
   y += Math.ceil(n / cols) * (ART + BAND + GAP) + 4
-  y += drawFoot(k, s.notes, s.stamp, s.mark, M, y, w)
+  y += drawFoot(k, s.foot, s.stamp, s.mark, M, y, w)
   return y + 24
 }
 

@@ -1,4 +1,5 @@
 import type { ShareKit } from './kit'
+import { drawMode, noteLines } from './notes'
 
 /** A member as every share picture draws it */
 export type ShareMember = {
@@ -228,36 +229,13 @@ export function drawStamp(
   return w + s + 9
 }
 
-/** Notes on lines of `max`: each whole where it fits one, else cut between its parts (" · ") */
-function noteLines(
-  k: ShareKit,
-  notes: readonly string[],
-  max: number,
-  size: number
-) {
-  const fits = (line: string) => k.width(line, { size, weight: 500 }) <= max
-  const lines: string[] = []
-  const add = (piece: string, sep: string) => {
-    const last = lines[lines.length - 1]
-    const both = `${last}${sep}${piece}`
-    if (last !== undefined && fits(both)) lines[lines.length - 1] = both
-    else lines.push(piece)
-  }
-  for (const note of notes.filter(Boolean)) {
-    if (fits(note)) add(note, '  ·  ')
-    else
-      note.split(' · ').forEach((piece, i) => add(piece, i ? ' · ' : '  ·  '))
-  }
-  return lines
-}
-
 /**
  * The foot: what the figures were worked out under, on as many lines as it needs, and the site's
- * stamp at the right (under them where they need the whole width); returns its height
+ * stamp at the right, or under them where that takes no more lines; returns its height
  */
 export function drawFoot(
   k: ShareKit,
-  notes: readonly string[],
+  notes: string,
   stamp: string,
   mark: HTMLImageElement | undefined,
   x: number,
@@ -269,30 +247,28 @@ export function drawFoot(
   const type = { size, weight: 500, color: k.p.muted }
   const beside =
     w - k.width(stamp, { size: 15, weight: 500 }) - (mark ? 30 : 0) - 40
-  const short = noteLines(k, notes, beside, size)
-  const fits = short.every((line) => k.width(line, type) <= beside)
-  const lines = fits ? short : noteLines(k, notes, w, size)
-  const max = fits ? beside : w
+  const linesOf = (max: number) => (notes ? noteLines(k, notes, max, type) : [])
+  const short = linesOf(beside)
+  const whole = linesOf(w)
+  const under = short.length > whole.length + 1
+  const lines = under ? whole : short
   lines.forEach((line, i) =>
-    k.text(line, x, k.middle(y + lead / 2 + i * lead, size), {
-      ...type,
-      max,
-      min: 12,
-    })
+    k.text(line, x, k.middle(y + (i + 0.5) * lead, size), type)
   )
-  const under = fits ? 0 : lines.length
-  drawStamp(k, stamp, mark, x + w, y + (under + 0.5) * lead)
-  return Math.max(1, lines.length + (fits ? 0 : 1)) * lead
+  const at = under ? lines.length : 0
+  drawStamp(k, stamp, mark, x + w, y + (at + 0.5) * lead)
+  return Math.max(at + 1, lines.length) * lead
 }
 
 /**
- * The head: the picture's title and a line under it at the left, its figure large at the right;
- * returns its height
+ * The head: the picture's title over its game mode and a line at the left, its figure large at the
+ * right; without a title the figure leads. Returns its height.
  */
 export function drawHead(
   k: ShareKit,
   o: {
     title: string
+    mode?: string
     line: string
     figure: string
     unit: string
@@ -311,6 +287,18 @@ export function drawHead(
   const figureO = { size, weight: 800, tracking: -size * 0.03 }
   const figureW = k.width(o.figure, figureO)
   const room = w - unitW - figureW - size * 0.12 - 40
+  const underH = k.measured(() => drawMode(k, o.mode, o.line, 0, 0, room))
+  const tall = Math.round(size * 1.08)
+  if (!o.title) {
+    const h = Math.max(tall, underH)
+    const base = y + h * 0.5 + size * 0.36
+    k.text(o.figure, x - size * 0.03, base, figureO)
+    k.text(o.unit, x + figureW + size * 0.12, base, unitO)
+    drawMode(k, o.mode, o.line, x + w, y + (h - underH) / 2, room, {
+      right: true,
+    })
+    return h
+  }
   const heavy = { min: 20, weight: 780 } as const
   const near = Math.round(title * 0.82)
   // (a title on two lines is set smaller)
@@ -320,8 +308,8 @@ export function drawHead(
       ? one
       : k.fit(o.title, room, { ...heavy, size: near, lines: 3 })
   const lead = Math.round(px * 1.16)
-  const total = lines.length * lead + (o.line ? 30 : 0)
-  const h = Math.max(Math.round(size * 1.08), total)
+  const total = lines.length * lead + (underH && underH + 2)
+  const h = Math.max(tall, total)
   const base = y + h * 0.5 + size * 0.36
   k.text(o.unit, x + w, base, { ...unitO, align: 'right' })
   k.text(o.figure, x + w - unitW - size * 0.12, base, {
@@ -336,14 +324,7 @@ export function drawHead(
       tracking: -px * 0.012,
     })
   )
-  if (o.line)
-    k.text(o.line, x, k.middle(top + lines.length * lead + 18, 19), {
-      size: 19,
-      weight: 550,
-      color: k.p.muted,
-      max: room,
-      min: 14,
-    })
+  drawMode(k, o.mode, o.line, x, top + lines.length * lead + 4, room)
   return h
 }
 
@@ -403,18 +384,36 @@ export const cellX = (i: number, n: number, cols: number, step: number) => {
   return ((i % cols) + (cols - inRow) / 2) * step
 }
 
-/** The title of a picture without a figure of its own; returns its height */
+/**
+ * The title of a picture without a figure of its own, its game mode at the right (in the title's
+ * place without one); returns its height with the `gap` under it, nothing with neither
+ */
 export function drawTitle(
   k: ShareKit,
-  title: string,
+  { title, mode }: { title: string; mode?: string },
   x: number,
   y: number,
   w: number,
-  size = 34
+  { size = 34, gap = 16 }: { size?: number; gap?: number } = {}
 ): number {
-  const type = { size, min: 20, weight: 780, lines: 2 } as const
-  const { lines, size: px } = k.fit(title, w, type)
+  if (!title && !mode) return 0
+  const aside = { size: 20, min: 14, weight: 720 }
+  const asideW =
+    title && mode ? Math.min(w * 0.4, k.width(mode, aside)) + 32 : 0
+  const type = {
+    size: title ? size : Math.round(size * 0.82),
+    min: 20,
+    weight: 780,
+    lines: 2,
+  } as const
+  const { lines, size: px } = k.fit(title || mode!, w - asideW, type)
   const h = lines.length * px * 1.22
-  k.block(title, x, y, w, h, { ...type, size: px })
-  return h
+  k.block(title || mode!, x, y, w - asideW, h, { ...type, size: px })
+  if (asideW)
+    k.text(mode!, x + w, k.middle(y + h / 2, aside.size), {
+      ...aside,
+      align: 'right',
+      max: asideW - 32,
+    })
+  return h + gap
 }
