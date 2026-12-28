@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.3",
+    "date": "2026-12-28",
+    "fixed": [
+      "**Top builds.** Team optimize no longer misses close alternatives where one member takes a weapon or artifact set from another, and shows more accurate damage for builds that change several members."
+    ]
+  },
+  {
     "version": "2.0.2",
     "date": "2026-12-28",
     "improved": [

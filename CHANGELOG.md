@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.3](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.3) (2026-12-28)
+
+### Fixed
+
+- **Top builds.** Team optimize no longer misses close alternatives where one member takes a weapon or artifact set from another, and shows more accurate damage for builds that change several members.
+
 ## [v2.0.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.2) (2026-12-28)
 
 ### Improved
