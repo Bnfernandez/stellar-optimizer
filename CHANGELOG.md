@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.131.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.0) (2026-12-28)
+
+### New
+
+- Visits and errors are now counted to help fix problems, without cookies or an ID for you. You can turn this off in Settings.
+
 ## [v1.130.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.130.0) (2026-12-28)
 
 ### New

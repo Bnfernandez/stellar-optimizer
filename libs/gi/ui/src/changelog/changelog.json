@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.131.0",
+    "date": "2026-12-28",
+    "new": [
+      "Visits and errors are now counted to help fix problems, without cookies or an ID for you. You can turn this off in Settings."
+    ]
+  },
+  {
     "version": "1.130.0",
     "date": "2026-12-28",
     "new": [
