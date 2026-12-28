@@ -3,6 +3,7 @@ import { clamp } from '@genshin-optimizer/common/util'
 import { Box, Slider, Typography } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useEffect, useId, useLayoutEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /**
  * A filter range on one line: a plain label, the minimum, a slider and the maximum. Dragging
@@ -31,6 +32,7 @@ export function RangeFilterRow({
   setBoth: (low: number, high: number) => void
   disabled?: boolean
 }) {
+  const { t } = useTranslation('ui')
   const labelId = useId()
   const [sliderLow, setSliderLow] = useState(low)
   const [sliderHigh, setSliderHigh] = useState(high)
@@ -71,7 +73,7 @@ export function RangeFilterRow({
         onChange={(val) => setLow(clamp(val ?? min, min, high))}
         sx={inputSx}
         inputProps={{
-          'aria-label': 'Minimum',
+          'aria-label': t('minimum', 'Minimum'),
           min,
           max,
           sx: { textAlign: 'center', p: 0 },
@@ -82,7 +84,9 @@ export function RangeFilterRow({
         <Slider
           size="small"
           sx={{ flex: '1 1 auto', minWidth: 64, mx: 1 }}
-          getAriaLabel={(index) => (index ? 'Maximum' : 'Minimum')}
+          getAriaLabel={(index) =>
+            index ? t('maximum', 'Maximum') : t('minimum', 'Minimum')
+          }
           value={[sliderLow, sliderHigh]}
           onChange={(_e, value) => {
             if (!Array.isArray(value)) return
@@ -105,7 +109,7 @@ export function RangeFilterRow({
         onChange={(val) => setHigh(clamp(val ?? max, low, max))}
         sx={inputSx}
         inputProps={{
-          'aria-label': 'Maximum',
+          'aria-label': t('maximum', 'Maximum'),
           min,
           max,
           sx: { textAlign: 'center', p: 0 },

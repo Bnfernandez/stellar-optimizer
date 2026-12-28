@@ -12,6 +12,7 @@ import type {
   ICachedCharacter,
   Team,
 } from '@genshin-optimizer/gi/db'
+import { i18n } from '@genshin-optimizer/gi/i18n'
 import { countUse } from '@genshin-optimizer/gi/usage'
 import { uniqueName } from '../buildNames'
 
@@ -655,7 +656,12 @@ export function equipTeamResult(
     })
 }
 
-export const DEFAULT_BUILD_NAME_FORMAT = '{team} (team optimized)'
+/** (in the site's language: what a saved build is called unless another format is set) */
+export const defaultBuildNameFormat = (): string =>
+  i18n.t?.(
+    'page_team:teamOpt.result.defaultFormat',
+    '{team} (team optimized)'
+  ) || '{team} (team optimized)'
 
 /**
  * Expands a saved build name format (supporting `{team}`) for a specific team.
@@ -665,7 +671,7 @@ export function formatSavedBuildName(
   teamName: string,
   fallback = 'team optimized'
 ): string {
-  const template = format.trim() || DEFAULT_BUILD_NAME_FORMAT
+  const template = format.trim() || defaultBuildNameFormat()
   const base = teamName.trim()
   const filled = template
     .replace(/\{team\}/gi, base)
@@ -684,7 +690,7 @@ export function inferBuildNameFormat(
 ): string {
   const trimmed = buildName.trim()
   const base = teamName.trim()
-  if (!trimmed) return DEFAULT_BUILD_NAME_FORMAT
+  if (!trimmed) return defaultBuildNameFormat()
   if (base && trimmed.includes(base)) return trimmed.replace(base, '{team}')
   return trimmed
 }

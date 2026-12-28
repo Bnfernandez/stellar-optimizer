@@ -32,30 +32,60 @@ import { DataContext } from '../../context'
 import { AdditiveReactionModeText } from './AdditiveReactionModeText'
 import { AmpReactionModeText } from './AmpReactionModeText'
 
+function InfusionText({
+  id,
+  badge,
+  children,
+}: {
+  id: string
+  badge?: string
+  children: string
+}) {
+  const { t } = useTranslation('ui')
+  return (
+    <>
+      {badge && <SqBadge>{t(`infusion.${id}From`, badge)}</SqBadge>}{' '}
+      {t(`infusion.${id}`, children)}
+    </>
+  )
+}
+
 export const infusionVals = {
-  '': <span>No Team Melee Infusion</span>,
+  '': (
+    <span>
+      <InfusionText id="none">No Team Melee Infusion</InfusionText>
+    </span>
+  ),
   pyro: (
     <span>
-      <PyroIcon {...iconInlineProps} /> <SqBadge>Bennett C6</SqBadge> Fire
-      Ventures with Me
+      <PyroIcon {...iconInlineProps} />{' '}
+      <InfusionText id="pyro" badge="Bennett C6">
+        Fire Ventures with Me
+      </InfusionText>
     </span>
   ),
   cryo: (
     <span>
-      <CryoIcon {...iconInlineProps} /> <SqBadge>Chongyun Skill</SqBadge> Spirit
-      Blade: Chonghua's Layered Frost
+      <CryoIcon {...iconInlineProps} />{' '}
+      <InfusionText id="cryo" badge="Chongyun Skill">
+        Spirit Blade: Chonghua's Layered Frost
+      </InfusionText>
     </span>
   ),
   hydro: (
     <span>
-      <HydroIcon {...iconInlineProps} /> <SqBadge>Candace Burst</SqBadge> Sacred
-      Rite: Wagtail's Tide
+      <HydroIcon {...iconInlineProps} />{' '}
+      <InfusionText id="hydro" badge="Candace Burst">
+        Sacred Rite: Wagtail's Tide
+      </InfusionText>
     </span>
   ),
   electro: (
     <span>
-      <ElectroIcon {...iconInlineProps} /> <SqBadge>Somnia Burst</SqBadge>{' '}
-      Parallax Paws
+      <ElectroIcon {...iconInlineProps} />{' '}
+      <InfusionText id="electro" badge="Somnia Burst">
+        Parallax Paws
+      </InfusionText>
     </span>
   ),
 }

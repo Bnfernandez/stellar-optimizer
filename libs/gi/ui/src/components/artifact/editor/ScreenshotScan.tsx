@@ -89,7 +89,10 @@ export function ScreenshotScan({
         <Box
           component="img"
           src={imageURL}
-          alt={fileName || 'Screenshot to parse for artifact values'}
+          alt={
+            fileName ||
+            t('editor.screenshotAlt', 'Screenshot to parse for artifact values')
+          }
           sx={{
             alignSelf: 'center',
             width: '100%',

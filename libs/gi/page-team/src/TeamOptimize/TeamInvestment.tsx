@@ -50,6 +50,7 @@ import {
 import type { TeamOpt } from '@genshin-optimizer/gi/db'
 import { defaultTeamOptKqm } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { getCharEle, getCharStat } from '@genshin-optimizer/gi/stats'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import type { InvestmentChartData } from '@genshin-optimizer/gi/ui'
@@ -232,6 +233,7 @@ export const TeamInvestment = section(function TeamInvestment({
     'charNames_gen',
     'weaponNames_gen',
   ])
+  const simText = useSimText()
   const database = useDatabase()
   const { gender } = useDBMeta()
   const rotDoc = useTeam(teamId, (team) => team?.rotationDocuments?.[mode])
@@ -2677,7 +2679,7 @@ export const TeamInvestment = section(function TeamInvestment({
                               '{{name}} C{{cons}} alters rotation ({{cue}})',
                             name: charName(manualHints[0].characterKey),
                             cons: manualHints[0].cons,
-                            cue: manualHints[0].cue,
+                            cue: simText(manualHints[0].cue),
                           })}
                         </Typography>
                       )}
@@ -3177,7 +3179,7 @@ export const TeamInvestment = section(function TeamInvestment({
                               {!path.rotationLabel && unconfiguredHint && (
                                 <Tooltip
                                   arrow
-                                  title={`${unconfiguredHint.summary} — ${unconfiguredHint.cue}`}
+                                  title={`${simText(unconfiguredHint.summary)} — ${simText(unconfiguredHint.cue)}`}
                                 >
                                   <ButtonBase
                                     onClick={() =>
@@ -3590,8 +3592,12 @@ export const TeamInvestment = section(function TeamInvestment({
                                   <div>
                                     {entry.sub ?? entry.label}:{' '}
                                     {formatRateFull(entry.dps, undefined)}{' '}
-                                    {unitLabel} ({formatGain(entry.gainVsBase)}{' '}
-                                    vs base)
+                                    {unitLabel} (
+                                    {t('teamOpt.invest.gainVsBase', {
+                                      defaultValue: '{{gain}} vs base',
+                                      gain: formatGain(entry.gainVsBase),
+                                    })}
+                                    )
                                   </div>
                                   {entry.showStep && (
                                     <div>
@@ -3605,8 +3611,8 @@ export const TeamInvestment = section(function TeamInvestment({
                                   {diffLine && <div>{diffLine}</div>}
                                   {entry.needsRotHint && (
                                     <div>
-                                      {entry.needsRotHint.summary} —{' '}
-                                      {entry.needsRotHint.cue}
+                                      {simText(entry.needsRotHint.summary)} —{' '}
+                                      {simText(entry.needsRotHint.cue)}
                                     </div>
                                   )}
                                 </Box>

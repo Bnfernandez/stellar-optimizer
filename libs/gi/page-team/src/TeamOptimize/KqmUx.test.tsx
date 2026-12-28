@@ -117,6 +117,8 @@ vi.mock('@genshin-optimizer/gi/assets', () => ({
 }))
 vi.mock('@genshin-optimizer/gi/util', () => ({ getMainStatValue: () => 0.466 }))
 vi.mock('@genshin-optimizer/gi/i18n', () => ({
+  useSimText: () => (message: string) => message,
+  simText: (message: string) => message,
   preloadNamespaces: () => {},
   Translate: () => null,
 }))

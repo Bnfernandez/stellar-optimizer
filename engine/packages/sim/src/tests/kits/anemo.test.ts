@@ -883,7 +883,7 @@ describe('Vesna Cons', () => {
       const sim = run('Vesna E E E Q E E N6 E N6 E W1', ['Vesna'], { Vesna: 1 })
       expect(
         sim.hits.filter(
-          (h) => h.label === 'Windborne Blade Lv. 3 Spirit Blade Final'
+          (h) => h.label === 'Windborne Sword Lv. 3 Spirit Blade Final'
         )
       ).toHaveLength(4)
       expect(sim.notes.some((n) => n.includes('Waited'))).toBe(false)
@@ -893,7 +893,7 @@ describe('Vesna Cons', () => {
       const sim = run('Vesna E E E E W1', ['Vesna'], { Vesna: 1 })
       expect(
         sim.hits.filter(
-          (h) => h.label === 'Windborne Blade Lv. 3 Spirit Blade Final'
+          (h) => h.label === 'Windborne Sword Lv. 3 Spirit Blade Final'
         )
       ).toHaveLength(1)
       expect(sim.notes.some((n) => n.includes('Waited'))).toBe(false)
@@ -902,7 +902,7 @@ describe('Vesna Cons', () => {
     it('C1: the last max-level use’s Spirit Blades still count as in Armed for Action', () => {
       const sim = run('Vesna E E E Q E E N6 E N6 E W1', ['Vesna'], { Vesna: 1 })
       const blades = sim.hits.filter((h) =>
-        h.label.startsWith('Windborne Blade Lv. 3 Spirit Blade')
+        h.label.startsWith('Windborne Sword Lv. 3 Spirit Blade')
       )
       expect(blades).toHaveLength(20)
       for (const blade of blades.slice(-5))
@@ -914,7 +914,7 @@ describe('Vesna Cons', () => {
 
     it('C2: maximum Disciplinary Action on entering Armed for Action', () => {
       const sim = run('Vesna E E W1', ['Vesna'], { Vesna: 2 })
-      const blade = sim.hits.find((h) => h.label === 'Windborne Blade Lv. 1')!
+      const blade = sim.hits.find((h) => h.label === 'Windborne Sword Lv. 1')!
       expect(blade).toBeTruthy()
       expect(
         sim.buffWindows.some(
@@ -1003,7 +1003,7 @@ describe('Vesna Cons', () => {
       )
       expect(
         full.hits.filter(
-          (h) => h.label === 'Windborne Blade Lv. 3 Spirit Blade Final'
+          (h) => h.label === 'Windborne Sword Lv. 3 Spirit Blade Final'
         )
       ).toHaveLength(3)
       expect(unused(full.notes)).toEqual([])
@@ -1019,7 +1019,7 @@ describe('Vesna Cons', () => {
         .filter((w) => w.owner === 'Vesna' && w.name === 'Sword Essence')
         .map((w) => [+w.value.toFixed(2), w.text ?? ''])
 
-    it('Armed for Action gives 2, Normal and Charged Attacks points, a Windborne Blade spends one, the mode’s end loses them', () => {
+    it('Armed for Action gives 2, Normal and Charged Attacks points, a Windborne Sword spends one, the mode’s end loses them', () => {
       expect(essence(run('Vesna E N1 CA E W16', ['Vesna']))).toEqual([
         [2, ''],
         [2.17, '2 +1/6'],

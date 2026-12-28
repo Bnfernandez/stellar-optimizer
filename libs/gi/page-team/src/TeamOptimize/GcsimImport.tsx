@@ -5,6 +5,7 @@ import {
   type RotationMember,
 } from '@genshin-optimizer/engine/sim'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
 import { useCounted } from '@genshin-optimizer/gi/usage'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
@@ -415,6 +416,7 @@ function GcsimNotes({
   read: boolean
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   if (read)
     return (
       <Typography
@@ -477,7 +479,7 @@ function GcsimNotes({
         {notes.map((note) => (
           <Box
             component="li"
-            key={`${note.line}|${note.text}`}
+            key={`${note.line}|${simText(note.text)}`}
             sx={{ display: 'flex', gap: 1, fontSize: 13, lineHeight: 1.45 }}
           >
             <Box
@@ -500,7 +502,7 @@ function GcsimNotes({
               component="span"
               sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
             >
-              {note.text}
+              {simText(note.text)}
             </Box>
           </Box>
         ))}

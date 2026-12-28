@@ -8,6 +8,7 @@ import type {
   MergeResultCounter,
 } from '@genshin-optimizer/gi/db'
 import { DatabaseContext } from '@genshin-optimizer/gi/db-ui'
+import { htmlLang } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import { countUse } from '@genshin-optimizer/gi/usage'
 import { Close, FileOpen } from '@mui/icons-material'
@@ -1115,7 +1116,7 @@ function GOUploadAction({
       >
         {removedItems.length ? (
           t('uploadCard.replaceAndRemove', 'Update and remove {{items}}', {
-            items: new Intl.ListFormat(i18n.language, {
+            items: new Intl.ListFormat(htmlLang(i18n.language), {
               type: 'conjunction',
             }).format(removedItems),
           })

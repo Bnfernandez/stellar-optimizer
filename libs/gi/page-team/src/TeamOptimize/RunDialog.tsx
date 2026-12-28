@@ -502,11 +502,11 @@ const slotNames = { sands: 'Sands', goblet: 'Goblet', circlet: 'Circlet' }
  * (wide), two lines (narrower), stacked (phones). The cells name themselves where there is no
  * header row.
  */
-const WIDE = '@container (min-width: 1000px)'
+const WIDE = '@container (min-width: 1060px)'
 const MID = '@container (min-width: 600px)'
 const wideColumns = {
   display: 'grid',
-  gridTemplateColumns: '256px 128px 124px minmax(0, 1fr) 96px 32px',
+  gridTemplateColumns: '256px 156px 152px minmax(0, 1fr) 96px 32px',
   gridTemplateAreas: '"member sets effects mains er req"',
 } as const
 const rowSx = {

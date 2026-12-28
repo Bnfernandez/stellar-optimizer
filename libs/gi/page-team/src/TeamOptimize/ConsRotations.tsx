@@ -10,6 +10,7 @@ import type { RotationMember } from '@genshin-optimizer/engine/sim'
 import { parseRotation } from '@genshin-optimizer/engine/sim'
 import { characterAsset } from '@genshin-optimizer/gi/assets'
 import type { CharacterKey, GenderKey } from '@genshin-optimizer/gi/consts'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { giTokens } from '@genshin-optimizer/gi/theme'
 import { countUse } from '@genshin-optimizer/gi/usage'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
@@ -100,6 +101,7 @@ export function ConsRotations({
   onChange: (next: ConsRotationTexts) => void
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   const [editing, setEditing] = useState<number>()
   const [draft, setDraft] = useState('')
   const [finding, setFinding] = useState(false)
@@ -360,15 +362,26 @@ export function ConsRotations({
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: '30px 104px minmax(0, 1fr)',
+                  gridTemplateColumns: {
+                    xs: '30px minmax(0, 1fr)',
+                    sm: '30px 104px minmax(0, 1fr)',
+                  },
                   columnGap: 1.25,
+                  rowGap: 1,
                   alignItems: 'start',
                   px: 1.75,
                   py: 1.5,
                 }}
               >
                 {head}
-                <Box sx={{ display: 'grid', gap: 1 }}>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 1,
+                    minWidth: 0,
+                    gridColumn: { xs: '1 / -1', sm: 'auto' },
+                  }}
+                >
                   {hint && (
                     <Box
                       sx={{
@@ -393,12 +406,12 @@ export function ConsRotations({
                         >
                           C{cons}:
                         </Box>
-                        {hint.summary}
+                        {simText(hint.summary)}
                         <Box
                           component="span"
                           sx={{ color: 'text.secondary', ml: 0.75 }}
                         >
-                          · {hint.cue}
+                          · {simText(hint.cue)}
                         </Box>
                       </Typography>
                     </Box>
@@ -655,7 +668,7 @@ export function ConsRotations({
                   />
                   {warnings.length > 0 ? (
                     <Typography sx={{ fontSize: 12.5, color: 'warning.main' }}>
-                      {warnings[0]}
+                      {simText(warnings[0])}
                     </Typography>
                   ) : (
                     livePreview?.time !== undefined && (
@@ -753,8 +766,12 @@ export function ConsRotations({
                     flex: 1,
                     minWidth: 0,
                     display: 'grid',
-                    gridTemplateColumns: '30px 104px minmax(0, 1fr)',
+                    gridTemplateColumns: {
+                      xs: '30px minmax(0, 1fr)',
+                      sm: '30px 104px minmax(0, 1fr)',
+                    },
                     columnGap: 1.25,
+                    rowGap: 0.5,
                     alignItems: 'center',
                     textAlign: 'left',
                     justifyItems: 'start',
@@ -768,6 +785,7 @@ export function ConsRotations({
                   <Box
                     sx={{
                       minWidth: 0,
+                      gridColumn: { xs: '1 / -1', sm: 'auto' },
                       width: '100%',
                       display: 'grid',
                       gap: 0.375,
@@ -811,7 +829,7 @@ export function ConsRotations({
                               : 'text.secondary',
                           }}
                         >
-                          {hint.summary}
+                          {simText(hint.summary)}
                         </Typography>
                       </Box>
                     )}

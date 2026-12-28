@@ -55,6 +55,7 @@ import type {
 } from '@genshin-optimizer/gi/db'
 import { defaultTeamOptKqm } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { StatIcon } from '@genshin-optimizer/gi/svgicons'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import type { RunEnemy, TeamData } from '@genshin-optimizer/gi/ui'
@@ -493,6 +494,7 @@ export function KqmSettings({
   setTeamOpt: SetTeamOpt
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   const database = useDatabase()
   const { gender } = useDBMeta()
   const titleId = useId()
@@ -1529,7 +1531,7 @@ export function KqmSettings({
                   color: 'warning.main',
                 }}
               >
-                {calculatorEstimate.errors[0] ?? ''}
+                {simText(calculatorEstimate.errors[0] ?? '')}
               </Typography>
               {automatic ? (
                 <Button variant="contained" sx={giCtaSx} onClick={closePanel}>
@@ -1690,13 +1692,13 @@ export function KqmSetupSummary({
   /** The weapons or sets: as KQM mode picks them, or changed by hand */
   const choiceLabel = (custom: boolean) =>
     custom
-      ? t('teamOpt.kqm.custom', 'Custom')
+      ? t('teamOpt.kqm.customTier', 'Custom')
       : t('teamOpt.kqm.default', 'Default')
   /** The ER targets: from the ER calculator, or typed in */
   const erLabel = (calculated: boolean) =>
     calculated
       ? t('teamOpt.kqm.erAuto', 'Auto-calculated')
-      : t('teamOpt.kqm.custom', 'Custom')
+      : t('teamOpt.kqm.customTier', 'Custom')
   return (
     <Box
       sx={[

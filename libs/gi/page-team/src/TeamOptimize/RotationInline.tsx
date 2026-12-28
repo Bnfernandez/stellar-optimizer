@@ -19,6 +19,7 @@ import {
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { TeamOptKqm } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded'
@@ -543,6 +544,7 @@ export function RotationReadout({
   names: RotationMember[]
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   const parsed = useMemo(() => parseRotation(text, names), [text, names])
   const parsedOpener = useMemo(
     () => (opener.trim() ? parseRotation(opener, names) : undefined),
@@ -554,10 +556,10 @@ export function RotationReadout({
     ...(parsedOpener?.warnings ?? []).map((warning) =>
       t('teamOpt.writer.openerWarning', {
         defaultValue: 'Opener: {{warning}}',
-        warning,
+        warning: simText(warning),
       })
     ),
-    ...parsed.warnings,
+    ...parsed.warnings.map(simText),
   ]
   // (each step's actions as written, as the writer has them: a group or a repeat stays one)
   const written = useMemo(() => writtenStepTexts(text, names), [text, names])

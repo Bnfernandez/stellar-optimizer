@@ -30,11 +30,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  changedMembers,
-  DEFAULT_BUILD_NAME_FORMAT,
-  equipChanges,
-} from './apply'
+import { changedMembers, defaultBuildNameFormat, equipChanges } from './apply'
 import {
   readAutoRankEquipment,
   setAutoRankEquipment,
@@ -209,7 +205,7 @@ afterEach(() => {
   liveTeamOpt = initTeamOpt()
   mockSetTeamOpt.mockReset()
   setAutoRankEquipment(false)
-  setSavedBuildNameFormat(DEFAULT_BUILD_NAME_FORMAT)
+  setSavedBuildNameFormat(defaultBuildNameFormat())
 })
 
 const theme = createTheme({ palette: { mode: 'dark' } })

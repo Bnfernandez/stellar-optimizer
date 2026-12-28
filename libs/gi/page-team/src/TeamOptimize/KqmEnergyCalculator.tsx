@@ -57,7 +57,7 @@ import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ENERGY_HELP } from './energyCalcHelp'
+import { ENERGY_HELP, energyOptionName } from './energyCalcHelp'
 import type { EnergyGear } from './energyEstimate'
 import { energyEstimate, kqmEnergyGear } from './energyEstimate'
 import { MemberAvatar } from './MemberAvatar'
@@ -642,8 +642,9 @@ function Section({
 function CharacterTip({ characterKey }: { characterKey: CharacterKey }) {
   const { t } = useTranslation('page_team')
   const { gender } = useDBMeta()
-  const help = ENERGY_HELP[characterKey]
-  if (!help) return null
+  const english = ENERGY_HELP[characterKey]
+  if (!english) return null
+  const help = t(`teamOpt.kqm.calc.help.${characterKey}`, english)
   return (
     <Box
       component="aside"
@@ -1011,7 +1012,7 @@ function EnergyBalance({
         value: n(burstSpend),
       }),
     partialSpend > 0 &&
-      `${short?.label ?? t('teamOpt.kqm.calc.partial', 'Partial Bursts')} ×${+shortUses.toFixed(2)} ${n(partialSpend)}`,
+      `${short ? energyOptionName(t, short.label) : t('teamOpt.kqm.calc.partial', 'Partial Bursts')} ×${+shortUses.toFixed(2)} ${n(partialSpend)}`,
   ].filter(Boolean)
   return (
     <Section
@@ -1417,7 +1418,7 @@ function MemberEnergy({
               component="span"
               sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
             >
-              {skill.label}
+              {energyOptionName(t, skill.label)}
             </Box>
             <Box
               component="span"
@@ -1446,7 +1447,7 @@ function MemberEnergy({
             value={index}
             sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}
           >
-            <span>{skill.label}</span>
+            <span>{energyOptionName(t, skill.label)}</span>
             <Box
               component="span"
               sx={{ fontSize: 12, color: 'text.secondary', ...numSx }}
@@ -1534,7 +1535,7 @@ function MemberEnergy({
   const usesText = (mode: number, uses: number) => {
     const skill = data.skills[mode]
     return skill
-      ? `${skill.label} · ${particles(skill)} × ${uses}`
+      ? `${energyOptionName(t, skill.label)} · ${particles(skill)} × ${uses}`
       : `× ${uses}`
   }
 
@@ -1886,10 +1887,10 @@ function MemberEnergy({
                 tip={t('teamOpt.kqm.calc.shortBurstTip', {
                   defaultValue:
                     '{{name}} per rotation: a Burst that spends 30 Energy.',
-                  name: short.label,
+                  name: energyOptionName(t, short.label),
                 })}
               >
-                {short.label}
+                {energyOptionName(t, short.label)}
               </Label>
               {readOnly ? (
                 <PlayedValue>× {shortUses}</PlayedValue>
@@ -1902,7 +1903,7 @@ function MemberEnergy({
                       secondaryUses,
                     })
                   }
-                  ariaLabel={`${name}: ${short.label}`}
+                  ariaLabel={`${name}: ${energyOptionName(t, short.label)}`}
                   prefix="×"
                   tip={usesTip}
                 />
@@ -1933,7 +1934,7 @@ function MemberEnergy({
                 onChange={(_, value) =>
                   updateMember(characterKey, { fieldTime: value as number })
                 }
-                aria-label={`${name}: field time`}
+                aria-label={`${name}: ${t('teamOpt.kqm.calc.fieldTime', 'Field time')}`}
                 sx={{ flex: 1, py: 1, ml: 0.75 }}
               />
               <NumberField

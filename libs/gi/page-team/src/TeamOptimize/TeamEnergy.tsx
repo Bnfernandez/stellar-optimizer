@@ -32,6 +32,7 @@ import type {
   TeamOptEnergyCalculator,
 } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
 import CloseIcon from '@mui/icons-material/Close'
 import { Box, Button, Drawer, IconButton, Typography } from '@mui/material'
@@ -685,6 +686,7 @@ export function TeamEnergyDrawer({
   energy: TeamEnergy
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   const { draft, updateDraft } = energy
   // (the panel keeps its content while it slides out)
   const shown = useRef(draft)
@@ -800,7 +802,7 @@ export function TeamEnergyDrawer({
             color: 'warning.main',
           }}
         >
-          {energy.draftErrors[0] ?? ''}
+          {simText(energy.draftErrors[0] ?? '')}
         </Typography>
         {energy.calculated ? (
           <Button

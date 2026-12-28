@@ -13,6 +13,7 @@ import {
 import { range, shouldShowDevComponents } from '@genshin-optimizer/common/util'
 import { addDevData } from '@genshin-optimizer/gi/db'
 import { DatabaseContext, useTeamCounts } from '@genshin-optimizer/gi/db-ui'
+import { dateLocale } from '@genshin-optimizer/gi/i18n'
 import { FlowerIcon } from '@genshin-optimizer/gi/svgicons'
 import { countUse } from '@genshin-optimizer/gi/usage'
 import { Delete, Download, ImportExport, Upload } from '@mui/icons-material'
@@ -141,7 +142,7 @@ function DataCard({
     const id = setTimeout(() => setCopied(false), 2500)
     return () => clearTimeout(id)
   }, [copied])
-  const { t } = useTranslation(['settings'])
+  const { t, i18n } = useTranslation(['settings'])
   const numChar = useDataManagerKeys(database.chars).length
   const numArt = useDataManagerKeys(database.arts).length
   const numWeapon = useDataManagerKeys(database.weapons).length
@@ -525,10 +526,13 @@ function DataCard({
             >
               {t('DatabaseCard.edited', {
                 defaultValue: 'Edited {{when}}',
-                when: new Date(lastEdit).toLocaleString(undefined, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }),
+                when: new Date(lastEdit).toLocaleString(
+                  dateLocale(i18n.language),
+                  {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }
+                ),
               })}
             </Typography>
           )}

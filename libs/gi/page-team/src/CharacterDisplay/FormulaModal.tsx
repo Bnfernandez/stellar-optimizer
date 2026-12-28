@@ -83,7 +83,7 @@ export default function FormulaModal() {
               <Formula node={node} />
             </Box>
             <Disclosure
-              label={t('page_character:formulas.all', 'All formulas')}
+              label={t('page_character:allFormulas', 'All formulas')}
               open={all}
               onToggle={() => setAll(!all)}
             >

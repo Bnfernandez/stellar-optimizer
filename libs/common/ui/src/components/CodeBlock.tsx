@@ -2,6 +2,7 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { IconButton, styled } from '@mui/material'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 const Root = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -37,6 +38,7 @@ const WRAP = 24
 
 /** Code to read or copy, its comments quieter */
 export function CodeBlock({ text }: { text: string }) {
+  const { t } = useTranslation('ui')
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return undefined
@@ -72,7 +74,7 @@ export function CodeBlock({ text }: { text: string }) {
       </code>
       <IconButton
         size="small"
-        aria-label={copied ? 'Copied' : 'Copy'}
+        aria-label={copied ? t('copied', 'Copied') : t('copy', 'Copy')}
         sx={{ position: 'absolute', top: 6, right: 6 }}
         onClick={() =>
           navigator.clipboard.writeText(text).then(() => setCopied(true))

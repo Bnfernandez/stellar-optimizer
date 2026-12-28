@@ -14,6 +14,7 @@ import {
 } from '@genshin-optimizer/gi/consts'
 import type { TeamOptAttack } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta } from '@genshin-optimizer/gi/db-ui'
+import { i18n } from '@genshin-optimizer/gi/i18n'
 import { yieldTask } from '@genshin-optimizer/gi/solver'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { GetCalcDisplay } from '@genshin-optimizer/gi/ui'
@@ -34,21 +35,26 @@ import {
   Tooltip,
 } from '@mui/material'
 import type { TFunction } from 'i18next'
-import { isValidElement, type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TeamBuff } from './buffs'
 import { describeTimed } from './buffs'
 import { itemLabel, talentLabel } from './buffText'
+import { localHitLabel } from './hitLabel'
 import {
   type HitRow,
   type HitStats,
   type HitsAbout,
+  type HitWords,
   hitRows,
   hitsCsv,
   hitsMarkdown,
   playRotations,
+  titled,
 } from './hitsTable'
 import { teammateTerms } from './hitTeammates'
+import { nodeText, type Translator, textNamespaces } from './nodeText'
+import { reactionName } from './reactions'
 import { damagingHits, measuredPlay, measuredRange } from './timelineModel'
 import { focusSx, quickSx, tokens } from './ui'
 import { useTeamOpt } from './useTeamOpt'
@@ -61,56 +67,6 @@ export interface HitFigures {
     | { characterKey: CharacterKey; index: number; attack: TeamOptAttack }
     | undefined
   damage?: (hit: SimHit) => number | undefined
-}
-
-/** Looks up a translation (`ns:key`), with its values */
-type Translator = (key: string, values?: Record<string, unknown>) => string
-
-const titled = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
-
-/**
- * A node's text: the sheets name things with translation elements (`Translate`: `ns`, `key18`),
- * items by their own (`weaponKey`, `setKey`) and a resonance by its element; read with `tr`, the
- * game text's markup left out
- */
-export function nodeText(node: ReactNode, tr?: Translator): string {
-  if (node === null || node === undefined || typeof node === 'boolean')
-    return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map((n) => nodeText(n, tr)).join('')
-  if (!isValidElement(node)) return ''
-  const props = node.props as Record<string, unknown>
-  if (
-    tr &&
-    typeof props['ns'] === 'string' &&
-    typeof props['key18'] === 'string'
-  ) {
-    const key = `${props['ns']}:${props['key18']}`
-    const text = tr(key, props['values'] as Record<string, unknown> | undefined)
-    if (text && text !== key && text !== props['key18'])
-      return text
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-  }
-  if (tr && typeof props['weaponKey'] === 'string')
-    return tr(`weaponNames_gen:${props['weaponKey']}`)
-  if (tr && typeof props['setKey'] === 'string')
-    return tr(`artifactNames_gen:${props['setKey']}`)
-  if (typeof props['element'] === 'string' && props['children'] === undefined)
-    return `${titled(props['element'])} Resonance`
-  return nodeText(props['children'] as ReactNode, tr)
-}
-
-/** The translation namespaces a node's text needs (`Translate` elements') */
-export function textNamespaces(node: ReactNode, into = new Set<string>()) {
-  if (Array.isArray(node)) for (const n of node) textNamespaces(n, into)
-  else if (isValidElement(node)) {
-    const props = node.props as Record<string, unknown>
-    if (typeof props['ns'] === 'string') into.add(props['ns'])
-    textNamespaces(props['children'] as ReactNode, into)
-  }
-  return into
 }
 
 const TALENT_KEYS: Partial<Record<SimHit['tag'], string>> = {
@@ -160,8 +116,10 @@ export function readHitStats(target: UIData, hit: SimHit): HitStats {
 /** Where a stat's term comes from, as the hit's stats show it: " (Bennett)", " (The Catch)" */
 export function sourceText(source: string | undefined, tr: Translator) {
   if (!source) return ''
-  if (source === 'resonance') return ' (Elemental Resonance)'
-  if (source === 'reaction') return ' (Reaction)'
+  if (source === 'resonance')
+    return ` (${i18n.t('page_team:teamOpt.hitsExport.resonance', 'Elemental Resonance')})`
+  if (source === 'reaction')
+    return ` (${i18n.t('page_team:teamOpt.hitsExport.talent.reaction', 'Reaction')})`
   const ns = (allArtifactSetKeys as readonly string[]).includes(source)
     ? 'artifactNames_gen'
     : (allWeaponKeys as readonly string[]).includes(source)
@@ -274,7 +232,11 @@ export function HitsExportButton({
   /** The rotation shown (a getter: the writer's text changes on every key typed) */
   rotation: () => { text: string; opener: string }
 }) {
-  const { t, i18n } = useTranslation(['page_team', 'charNames_gen'])
+  const { t, i18n } = useTranslation([
+    'page_team',
+    'charNames_gen',
+    'sheet_gen',
+  ])
   const { t: tTeam } = useTranslation('page_team')
   const database = useDatabase()
   const { gender } = useDBMeta()
@@ -289,6 +251,10 @@ export function HitsExportButton({
   }
   const name = (ck: CharacterKey) =>
     t(`charNames_gen:${charKeyToLocGenderedCharKey(ck, gender)}`, ck)
+  const words: HitWords = (key, english) =>
+    (typeof english === 'string' ? t(key, english) : t(key, english)) as string
+  const elementName = (element: string) =>
+    t(`sheet_gen:element.${element}`, titled(element)) as string
   const label = t('teamOpt.hitsExport.button', 'Download every hit')
 
   /** The rows and what the text says about the play */
@@ -374,6 +340,11 @@ export function HitsExportButton({
       sim,
       countedFrom,
       name,
+      t: words,
+      elementName: i18n.language === 'en' ? undefined : elementName,
+      reactionName:
+        i18n.language === 'en' ? undefined : (r) => reactionName(t, r),
+      attack: i18n.language === 'en' ? undefined : localHitLabel(teamData, tr),
       damage: figures.damage,
       buffsOf: (hit) =>
         (figures.attackOf?.(hit)?.attack.states ?? []).flatMap(
@@ -437,8 +408,14 @@ export function HitsExportButton({
         ] as const
     )
     const enemyRes = res.every(([, r]) => r === res[0][1])
-      ? `${res[0][1]}% RES to every element`
-      : `RES ${res.map(([el, r]) => `${el[0].toUpperCase()}${el.slice(1)} ${r}%`).join(', ')}`
+      ? t('teamOpt.hitsExport.resAll', {
+          defaultValue: '{{res}}% RES to every element',
+          res: res[0][1],
+        })
+      : t('teamOpt.hitsExport.resEach', {
+          defaultValue: 'RES {{list}}',
+          list: res.map(([el, r]) => `${elementName(el)} ${r}%`).join(', '),
+        })
     const { text, opener } = rotation()
     const now = new Date()
     const about: HitsAbout = {
@@ -558,7 +535,11 @@ export function HitsExportButton({
         <MenuItem
           onClick={() =>
             run(({ rows, file }) =>
-              save(`${file}.csv`, 'text/csv;charset=utf-8', hitsCsv(rows))
+              save(
+                `${file}.csv`,
+                'text/csv;charset=utf-8',
+                hitsCsv(rows, words)
+              )
             )
           }
         >
@@ -579,7 +560,12 @@ export function HitsExportButton({
               save(
                 `${file}.md`,
                 'text/markdown;charset=utf-8',
-                hitsMarkdown(about, rows, playRotations(sim, countedFrom))
+                hitsMarkdown(
+                  about,
+                  rows,
+                  playRotations(sim, countedFrom, words),
+                  words
+                )
               )
             )
           }
@@ -601,7 +587,8 @@ export function HitsExportButton({
               const text = hitsMarkdown(
                 about,
                 rows,
-                playRotations(sim, countedFrom)
+                playRotations(sim, countedFrom, words),
+                words
               )
               try {
                 await navigator.clipboard.writeText(text)

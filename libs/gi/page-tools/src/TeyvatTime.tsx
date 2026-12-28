@@ -4,6 +4,7 @@ import { RESIN_RECH_MS } from '@genshin-optimizer/gi/consts'
 import type { TimeZoneKey } from '@genshin-optimizer/gi/db'
 import { timeZones } from '@genshin-optimizer/gi/db'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
+import { dateLocale } from '@genshin-optimizer/gi/i18n'
 import { Box, ToggleButton, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { clock, serverClock } from './clocks'
@@ -12,7 +13,7 @@ import { useNow } from './useNow'
 
 /** The clock of a server and its daily reset */
 export default function TeyvatTime() {
-  const { t } = useTranslation('ui')
+  const { t, i18n } = useTranslation('ui')
   const database = useDatabase()
   const { timeZoneKey } = useDataEntryBase(database.displayTool)
   const { time, untilReset } = serverClock(useNow(), timeZones[timeZoneKey])
@@ -47,10 +48,12 @@ export default function TeyvatTime() {
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {time.toLocaleTimeString(undefined, { timeZone: 'UTC' })}
+          {time.toLocaleTimeString(dateLocale(i18n.language), {
+            timeZone: 'UTC',
+          })}
         </Typography>
         <Typography sx={{ mt: 0.5, fontSize: 14, color: 'text.secondary' }}>
-          {time.toLocaleDateString(undefined, {
+          {time.toLocaleDateString(dateLocale(i18n.language), {
             timeZone: 'UTC',
             weekday: 'long',
             day: 'numeric',

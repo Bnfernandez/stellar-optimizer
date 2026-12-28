@@ -4,6 +4,7 @@ import { DAY_MS } from '@genshin-optimizer/common/util'
 import { imgAssets } from '@genshin-optimizer/gi/assets'
 import { RESIN_MAX } from '@genshin-optimizer/gi/db'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
+import { dateLocale } from '@genshin-optimizer/gi/i18n'
 import { Box, Button, LinearProgress } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { clock, resinAt, withResin } from './clocks'
@@ -16,7 +17,7 @@ const STEPS = [-60, -40, -30, -20, -10, -1, 1, 60]
 
 /** The player's resin, counted up from what it was when they set it */
 export default function ResinCounter() {
-  const { t } = useTranslation('ui')
+  const { t, i18n } = useTranslation('ui')
   const database = useDatabase()
   const stored = useDataEntryBase(database.displayTool)
   const now = useNow()
@@ -24,7 +25,7 @@ export default function ResinCounter() {
   const { resin, full, fullAt } = count
   const set = (to: number, options?: { spent: boolean }) =>
     database.displayTool.set(withResin(stored, to, Date.now(), options))
-  const fullTime = new Date(fullAt).toLocaleString(undefined, {
+  const fullTime = new Date(fullAt).toLocaleString(dateLocale(i18n.language), {
     // (within the week its day is enough)
     ...(Math.abs(now - fullAt) < 6 * DAY_MS
       ? { weekday: 'short' }

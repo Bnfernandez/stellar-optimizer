@@ -11,6 +11,7 @@ import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { charKeyToLocGenderedCharKey } from '@genshin-optimizer/gi/consts'
 import type { TeamOpt } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { dateLocale, i18n } from '@genshin-optimizer/gi/i18n'
 import { getWeaponStat } from '@genshin-optimizer/gi/stats'
 import { giTokens } from '@genshin-optimizer/gi/theme'
 import type {
@@ -79,7 +80,7 @@ const SHARE_TIP_KEY = 'kqm_share_tip_seen'
  */
 export const shareStamp = () =>
   `Stellar Optimizer v${currentRelease.version} · ${new Date().toLocaleDateString(
-    undefined,
+    dateLocale(i18n.language ?? 'en'),
     { day: 'numeric', month: 'short', year: 'numeric' }
   )}`
 

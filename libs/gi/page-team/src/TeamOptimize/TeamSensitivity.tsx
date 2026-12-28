@@ -733,7 +733,6 @@ export const TeamSensitivity = section(function TeamSensitivity({
                       ...stickySx,
                       ...smallLabelSx,
                       textAlign: 'left',
-                      whiteSpace: 'nowrap',
                     }}
                   >
                     {group.label}

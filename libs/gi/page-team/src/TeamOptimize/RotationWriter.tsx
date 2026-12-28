@@ -50,6 +50,7 @@ import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { charKeyToLocGenderedCharKey } from '@genshin-optimizer/gi/consts'
 import type { TeamOptAttack, TeamOptKqm } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { i18n, useSimText } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { CharacterName, Toast } from '@genshin-optimizer/gi/ui'
@@ -95,6 +96,7 @@ import { FrameDataPanel, type FrameTab } from './FrameDataPanel'
 import { GcsimImportDialog } from './GcsimImport'
 import { gcsimLinkOf } from './gcsimLink'
 import { HitsExportButton } from './HitsExport'
+import { useHitLabel } from './hitLabel'
 import { MemberAvatar } from './MemberAvatar'
 import {
   NewRotationTeamDialog,
@@ -2337,6 +2339,7 @@ function WriterModal({
           </Box>
           {frameTab && (
             <FrameDataPanel
+              teamData={teamData}
               team={team}
               rotation={shown?.rotation ?? result?.rotation}
               sim={frameSim}
@@ -2652,6 +2655,32 @@ function HitsSummary({
 }) {
   const { t } = useTranslation('page_team')
   const { gender } = useDBMeta()
+  const hitLabel = useHitLabel(teamData)
+  const nameOf = (
+    characterKey: CharacterKey,
+    { description, path, reaction }: TeamOptAttack
+  ): { name: string; tag?: string } => {
+    const base = description ?? path.join('.')
+    if (i18n.language !== 'en') {
+      const played = reaction && ` (${REACTION_NAMES[reaction] ?? reaction})`
+      const label = played ? base.replace(played, '') : base
+      const name = hitLabel({ characterKey, path, label })
+      return {
+        // (the game names many Burst rows as the Skill's: "Skill DMG")
+        name:
+          path[0] === 'burst' && name !== label
+            ? `${t('teamOpt.attack.burstPrefix', 'Burst')} · ${name}`
+            : name,
+        tag: reaction && t(`teamOpt.timeline.reaction.${reaction}`),
+      }
+    }
+    // "Wing Dance Move (Stellar-Swirl)": the attack, then what kind of hit it is
+    const label = reaction
+      ? `${base} (${REACTION_NAMES[reaction] ?? reaction})`
+      : base
+    const [, name, tag] = label.match(/^(.*?)\s*\(([^()]*)\)$/) ?? []
+    return name === undefined ? { name: label } : { name, tag }
+  }
   return (
     // (columns by the space it has, not the screen: the frame data panel beside it narrows it.
     // Every member in a row when they fit, else two by two, never 3 + 1)
@@ -2673,14 +2702,7 @@ function HitsSummary({
           // each attack once ("Palestar Crown"), its kinds of hit (Cryo, Stellar-Conduct) as its parts
           const groups = new Map<string, HitPart[]>()
           for (const a of attacks?.[characterKey] ?? []) {
-            const base = a.description ?? a.path.join('.')
-            const label = a.reaction
-              ? `${base} (${REACTION_NAMES[a.reaction] ?? a.reaction})`
-              : base
-            // "Wing Dance Move (Stellar-Swirl)": the attack, then what kind of hit it is
-            const tagged = label.match(/^(.*?)\s*\(([^()]*)\)$/)
-            const name = tagged ? tagged[1] : label
-            const tag = tagged?.[2]
+            const { name, tag } = nameOf(characterKey, a)
             const parts = groups.get(name) ?? []
             const part = parts.find((p) => p.tag === tag)
             if (part) part.n += a.hits ?? 1
@@ -2764,6 +2786,7 @@ function HitsSummary({
  */
 function RotationNotes({ notes }: { notes: string[] }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   const [open, setOpen] = useState(true)
   return (
     <Disclosure
@@ -2787,11 +2810,12 @@ function RotationNotes({ notes }: { notes: string[] }) {
           lineHeight: 1.5,
         }}
       >
-        {notes.map((note) => {
-          const at = note.indexOf(': ')
+        {notes.map((english) => {
+          const note = simText(english)
+          const at = note.search(/[:：]\s?/)
           const subject = at > 0 && at < 28 ? note.slice(0, at) : ''
           return (
-            <Fragment key={note}>
+            <Fragment key={english}>
               <Box
                 component="span"
                 sx={{ fontWeight: 650, whiteSpace: 'nowrap' }}
@@ -2799,7 +2823,7 @@ function RotationNotes({ notes }: { notes: string[] }) {
                 {subject}
               </Box>
               <Box component="span" sx={{ color: 'text.secondary' }}>
-                {subject ? note.slice(at + 2) : note}
+                {subject ? note.slice(at + 1).trimStart() : note}
               </Box>
             </Fragment>
           )

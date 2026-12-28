@@ -194,7 +194,7 @@ function OptimizationTargetEditorItem({
           }}
           disabled={disabled}
           onChange={onChange}
-          placeholder="Stat Value"
+          placeholder={t('statValuePlaceholder', 'Stat Value')}
           size="small"
           inputProps={{ sx: { textAlign: 'right' } }}
           InputProps={{

@@ -562,6 +562,7 @@ const enemyTileSx = {
 
 /** A custom enemy's badge beside its name: its level (a Stygian boss shows its icon instead) */
 function LevelEmblem({ level }: { level: number }) {
+  const { t } = useTranslation('page_team')
   return (
     <Box
       aria-hidden
@@ -589,7 +590,7 @@ function LevelEmblem({ level }: { level: number }) {
           color: 'text.secondary',
         }}
       >
-        LV
+        {t('enemy.levelBadge', 'LV')}
       </Typography>
       <Typography
         component="span"

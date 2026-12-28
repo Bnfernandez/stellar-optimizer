@@ -215,7 +215,7 @@ export function SyntaxHelpButton({
   onClick: () => void
 }) {
   const { t } = useTranslation('page_team')
-  const label = t('teamOpt.writer.syntax', 'How to write it')
+  const label = t('teamOpt.writer.syntaxTitle', 'How to write it')
   return (
     <Tooltip arrow title={label}>
       <IconButton

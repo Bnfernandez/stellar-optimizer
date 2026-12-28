@@ -7,7 +7,7 @@ import { StatIcon } from '@genshin-optimizer/gi/svgicons'
 import { giTokens } from '@genshin-optimizer/gi/theme'
 import { Box, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
-import { statName } from '../../util/statName'
+import { levelText, statName } from '../../util/statName'
 import { weaponStatTexts } from '../gear/weaponStats'
 import { WeaponName, WeaponPassiveDesc, WeaponPassiveName } from './WeaponTrans'
 
@@ -77,7 +77,7 @@ export function WeaponDetails({ weapon }: { weapon: ICachedWeapon }) {
             </Box>
             <ImgIcon src={imgAssets.weaponTypes[weaponType]} size={1.1} />
             <span>
-              Lv. {getLevelString(weapon.level, weapon.ascension)}
+              {levelText(getLevelString(weapon.level, weapon.ascension))}
               {weaponHasRefinement(weapon.key) && ` · R${weapon.refinement}`}
             </span>
           </Box>

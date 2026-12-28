@@ -7,9 +7,10 @@ import {
   Link,
   Typography,
 } from '@mui/material'
+import type { TFunction } from 'i18next'
 import type { MutableRefObject, ReactNode } from 'react'
 import { Fragment, useEffect, useReducer, useSyncExternalStore } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Panel } from '../../../../TeamOptimize/ui'
 import type { EquippedVerdict } from '../equippedVerdict'
 
@@ -56,13 +57,19 @@ function count(n: number): string {
   return n < 10_000 ? plain.format(Math.round(n)) : compact.format(n)
 }
 /** 820 ms / 7.8 s / 1 min 12 s */
-function duration(ms: number): string {
+function duration(t: TFunction, ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '–'
   if (ms < 1000) return `${Math.round(ms)} ms`
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
   const s = Math.round(ms / 1000)
-  return `${Math.floor(s / 60)} min ${s % 60} s`
+  return t('page_character_optimize:minutesSeconds', {
+    defaultValue: '{{m}} min {{s}} s',
+    m: Math.floor(s / 60),
+    s: s % 60,
+  })
 }
+
+const Shown = ({ node }: { node: ReactNode }) => <>{node}</>
 
 /**
  * Progress / result of the optimizer run. While a run is active it re-renders
@@ -133,21 +140,52 @@ export default function BuildAlert({
     icon = <CircularProgress size={18} thickness={5} color="primary" />
     // One title for the whole run (it is what gets announced); the summary
     // tells the setup phase apart
-    title = <>Optimizing {characterName}…</>
+    title = (
+      <Trans
+        t={t}
+        i18nKey="buildAlert.optimizing"
+        defaults="Optimizing <0/>…"
+        components={[<Shown key="name" node={characterName} />]}
+      />
+    )
     summary = hasTotal ? (
       <>
-        {count(checked)} of {count(total)} · {Math.floor(progress)}%
+        {t('buildAlert.checkedOf', {
+          defaultValue: '{{checked}} of {{total}}',
+          checked: count(checked),
+          total: count(total),
+        })}
+        {' · '}
+        {Math.floor(progress)}%
       </>
     ) : hasUpper ? (
       <>{Math.floor(progress)}%</>
     ) : (
-      'Preparing…'
+      t('buildAlert.preparing', 'Preparing…')
     )
     details = (
       <>
-        {duration(elapsed)}
-        {hasTotal && !!skipped && <> · {count(skipped)} skipped by pruning</>}
-        {hasTotal && rate > 0 && <> · {count(rate)} combinations/s</>}
+        {duration(t, elapsed)}
+        {hasTotal && !!skipped && (
+          <>
+            {' '}
+            ·{' '}
+            {t('buildAlert.skipped', {
+              defaultValue: '{{skipped}} skipped by pruning',
+              skipped: count(skipped),
+            })}
+          </>
+        )}
+        {hasTotal && rate > 0 && (
+          <>
+            {' '}
+            ·{' '}
+            {t('buildAlert.rate', {
+              defaultValue: '{{rate}} combinations/s',
+              rate: count(rate),
+            })}
+          </>
+        )}
       </>
     )
     bar = (
@@ -155,7 +193,7 @@ export default function BuildAlert({
         variant={hasTotal || hasUpper ? 'determinate' : 'indeterminate'}
         value={progress}
         color="primary"
-        aria-label="Optimization progress"
+        aria-label={t('buildAlert.progress', 'Optimization progress')}
         sx={{ height: 4, borderRadius: 2 }}
       />
     )
@@ -170,11 +208,15 @@ export default function BuildAlert({
     title = noBuild ? (
       t('buildAlert.noBuild', 'No build meets your constraints')
     ) : (
-      <>
-        Checked {count(checked)} combinations for {characterName}
-      </>
+      <Trans
+        t={t}
+        i18nKey="buildAlert.checkedFor"
+        values={{ checked: count(checked) }}
+        defaults="Checked {{checked}} combinations for <0/>"
+        components={[<Shown key="name" node={characterName} />]}
+      />
     )
-    summary = duration(elapsed)
+    summary = duration(t, elapsed)
     details = noBuild ? (
       <>
         {unmet?.length ? (
@@ -223,9 +265,30 @@ export default function BuildAlert({
       </>
     ) : (
       <>
-        {count(tested)} tested
-        {!!skipped && <> · {count(skipped)} skipped by pruning</>}
-        {Number.isFinite(rate) && <> · {count(rate)} combinations/s</>}
+        {t('buildAlert.tested', {
+          defaultValue: '{{tested}} tested',
+          tested: count(tested),
+        })}
+        {!!skipped && (
+          <>
+            {' '}
+            ·{' '}
+            {t('buildAlert.skipped', {
+              defaultValue: '{{skipped}} skipped by pruning',
+              skipped: count(skipped),
+            })}
+          </>
+        )}
+        {Number.isFinite(rate) && (
+          <>
+            {' '}
+            ·{' '}
+            {t('buildAlert.rate', {
+              defaultValue: '{{rate}} combinations/s',
+              rate: count(rate),
+            })}
+          </>
+        )}
       </>
     )
     // Same height as the progress bar, so the page does not jump when a run ends

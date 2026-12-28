@@ -250,6 +250,7 @@ function StatFilterItem({
   getOptionDisabled: (option: StatOption) => boolean
   label?: string
 }) {
+  const { t } = useTranslation('ui')
   const isFloat = statKey ? getUnitStr(statKey) === '%' : false
   const onValueChange = useCallback(
     (value?: number) => statKey && setValue(statKey, value ?? 0),
@@ -294,7 +295,7 @@ function StatFilterItem({
           }}
           disabled={disabled}
           onChange={onValueChange}
-          placeholder="Stat Value"
+          placeholder={t('statValue', 'Stat Value')}
           size="small"
           inputProps={{ sx: { textAlign: 'right' } }}
           InputProps={{
@@ -306,7 +307,10 @@ function StatFilterItem({
               <InputAdornment position="end" sx={{ ml: 0 }}>
                 {statKey ? getUnitStr(statKey) : undefined}{' '}
                 <IconButton
-                  aria-label="Delete Stat Constraint"
+                  aria-label={t(
+                    'deleteStatConstraint',
+                    'Delete Stat Constraint'
+                  )}
                   onClick={onDeleteKey}
                   edge="end"
                 >

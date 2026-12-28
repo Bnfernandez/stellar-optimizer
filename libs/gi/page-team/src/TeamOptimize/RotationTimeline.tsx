@@ -13,6 +13,7 @@ import type { CharacterKey, WeaponKey } from '@genshin-optimizer/gi/consts'
 import { allCharacterKeys } from '@genshin-optimizer/gi/consts'
 import type { TeamOptAttack } from '@genshin-optimizer/gi/db'
 import { useDBMeta } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { EnerRechIcon } from '@genshin-optimizer/gi/svgicons'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { CharacterName } from '@genshin-optimizer/gi/ui'
@@ -88,6 +89,7 @@ import {
   talentLabel,
 } from './buffText'
 import { formatDamage } from './format'
+import { useHitLabel } from './hitLabel'
 import { hitStateTracks } from './hitStateTracks'
 import { LaneColorContext, laneColor, useLaneColor } from './laneColors'
 import { MemberAvatar } from './MemberAvatar'
@@ -464,6 +466,8 @@ export const RotationTimeline = section(function RotationTimeline({
   effects?: MomentEffects
 }) {
   const { t } = useTranslation('page_team')
+  const hitLabel = useHitLabel(teamData)
+  const simText = useSimText()
   const { gender } = useDBMeta()
   const short = useMediaQuery(SHORT_SCREEN)
   const phone = useMediaQuery('(max-width: 599.95px)')
@@ -860,13 +864,15 @@ export const RotationTimeline = section(function RotationTimeline({
           ...gap,
           names: hitNames(
             memberHits.filter((h) => h.t >= gap.start && h.t < gap.end),
-            damage
+            damage,
+            undefined,
+            hitLabel
           ),
         }))
       )
     }
     return out
-  }, [members, blocks, stalls, hits, damage, start, length])
+  }, [members, blocks, stalls, hits, damage, start, length, hitLabel])
   // the markers over the ruler: each Burst, and each wait (for an action, Energy or a swap)
   const bursts = useMemo(
     () =>
@@ -2206,7 +2212,7 @@ export const RotationTimeline = section(function RotationTimeline({
                                 ? t('teamOpt.timeline.partWait', {
                                     defaultValue: '{{state}} · wait',
                                     state:
-                                      p.during ??
+                                      (p.during && simText(p.during)) ??
                                       t('teamOpt.timing.kind.wait', 'Wait'),
                                   })
                                 : p.text
@@ -2215,10 +2221,12 @@ export const RotationTimeline = section(function RotationTimeline({
                           : undefined
                         const own = a.wait
                           ? (rangeLabel ??
-                            a.during ??
+                            (a.during && simText(a.during)) ??
                             t('teamOpt.timing.kind.wait', 'Wait'))
                           : action
-                            ? (a.variant?.label ?? actionName(t, action))
+                            ? a.variant?.label
+                              ? simText(a.variant.label)
+                              : actionName(t, action)
                             : a.energySkill
                               ? t(
                                   'teamOpt.timing.energySkill',
@@ -2226,7 +2234,12 @@ export const RotationTimeline = section(function RotationTimeline({
                                 )
                               : t('teamOpt.timing.entry', 'Entry (automatic)')
                         // (an action with the state it leaves its member in: named for both)
-                        const state = a.parts?.find((p) => p.during)?.during
+                        const stepText =
+                          a.text === 'Entry'
+                            ? t('teamOpt.timing.entryShort', 'Entry')
+                            : a.text
+                        const during = a.parts?.find((p) => p.during)?.during
+                        const state = during && simText(during)
                         const name = state ? `${own} · ${state}` : own
                         const tooltip = () => (
                           <Box sx={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -2241,7 +2254,7 @@ export const RotationTimeline = section(function RotationTimeline({
                                     opacity: 0.7,
                                   }}
                                 >
-                                  {a.text}
+                                  {stepText}
                                 </Box>
                               )}
                             </Box>
@@ -2323,12 +2336,12 @@ export const RotationTimeline = section(function RotationTimeline({
                           if (index !== undefined) onSelect(index, a.start)
                         }
                         const label = a.parts
-                          ? `${a.text}${state ? ` · ${state}` : ''}`
+                          ? `${stepText}${state ? ` · ${state}` : ''}`
                           : rangeLabel
                             ? 'OUT'
                             : a.during
-                              ? `${a.during} ${a.text}`
-                              : a.text
+                              ? `${simText(a.during)} ${stepText}`
+                              : stepText
                         const color = colorOf(theme, characterKey)
                         return (
                           <Region
@@ -3832,15 +3845,22 @@ const valueSx = {
 
 /** What a track's name and states are, from its sheet */
 /** What a track's name and states are, from its sheet (`internal`: its sheet does not show it) */
-function trackInfo(track: TimelineTrack, teamData: TeamData | undefined) {
-  if (track.resource)
+function trackInfo(
+  track: TimelineTrack,
+  teamData: TeamData | undefined,
+  simText: (message: string) => string = (message) => message
+) {
+  if (track.resource) {
+    const name = simText(track.resource.name)
+    const about = track.resource.about && simText(track.resource.about)
     return {
-      label: track.resource.name as ReactNode,
-      title: track.resource.about,
-      condition: track.resource.name,
-      source: track.resource.about,
+      label: name as ReactNode,
+      title: about,
+      condition: name,
+      source: about,
       internal: false,
     }
+  }
   const fallback = track.path[track.path.length - 1] as ReactNode
   if (!teamData) return { label: fallback, internal: false }
   const info = describeTimed(
@@ -3884,7 +3904,11 @@ function trackInfo(track: TimelineTrack, teamData: TeamData | undefined) {
 }
 type TrackInfo = ReturnType<typeof trackInfo>
 function useTrackInfo(track: TimelineTrack, teamData: TeamData | undefined) {
-  return useMemo(() => trackInfo(track, teamData), [track, teamData])
+  const simText = useSimText()
+  return useMemo(
+    () => trackInfo(track, teamData, simText),
+    [track, teamData, simText]
+  )
 }
 const stateName = (info: TrackInfo, value: string): ReactNode =>
   info.states?.find((s: { value: string }) => s.value === value)?.name ||
@@ -4251,6 +4275,7 @@ function AuraValue({
   pin: TimelinePin | undefined
   sim: SimulationResult
 }) {
+  const { t } = useTranslation('page_team')
   const frame = useMoment(store)?.frame ?? pin?.frame
   if (frame === undefined) return null
   const auras = aurasAt(sim, frame)
@@ -4264,7 +4289,7 @@ function AuraValue({
             sx={(theme) => ({ color: auraColor(theme, aura) })}
           >
             {i ? ' ' : ''}
-            {AURA_NAME[aura]}
+            {t(`teamOpt.timeline.aura.${aura}`, AURA_NAME[aura])}
           </Box>
         ))
       ) : (
@@ -4501,6 +4526,7 @@ function Readout({
 }) {
   const colorOf = useLaneColor()
   const { t } = useTranslation('page_team')
+  const hitLabel = useHitLabel(teamData)
   const pointed = useMoment(store)
   const stretch = useStretch(stretchStore)
   const moment = pointed ?? (pin ? { frame: pin.frame } : undefined)
@@ -4678,7 +4704,7 @@ function Readout({
                   hitColor(theme, teamData?.[hit.characterKey]?.target, hit),
               }}
             >
-              {hit.label}
+              {hitLabel(hit)}
             </Typography>
             <ReactionTag hit={hit} />
           </Box>
@@ -5041,6 +5067,7 @@ function MomentPanel({
 }) {
   const colorOf = useLaneColor()
   const { t } = useTranslation('page_team')
+  const hitLabel = useHitLabel(teamData)
   const { gender } = useDBMeta()
   const onField = hit?.onField ?? onFieldAt(sim, frame)
   const auras = aurasAt(sim, frame)
@@ -5102,7 +5129,7 @@ function MomentPanel({
           >
             <MemberAvatar characterKey={hit.characterKey} size={22} />
             <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 650 }}>
-              {hit.label}
+              {hitLabel(hit)}
             </Typography>
             <ReactionTag hit={hit} />
             {d !== undefined && (

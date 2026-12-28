@@ -14,6 +14,7 @@ import {
 import { MenuItem } from '@mui/material'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { levelText } from '../../util/statName'
 import { LevelFields } from '../LevelFields'
 
 export function CharacterLevelSelect({
@@ -63,7 +64,7 @@ export function CharacterLevelSelect({
         disabled={lv === level && 6 === ascension}
         onClick={() => setBoth({ level: lv, ascension: 6 })}
       >
-        Lv. {lv}
+        {levelText(lv)}
       </MenuItem>
     )),
     ...milestones.map(([lv, as]) => {
@@ -76,8 +77,8 @@ export function CharacterLevelSelect({
           onClick={() => setBoth({ level: lv, ascension: as })}
         >
           {lv === ascensionMaxLevels[as]
-            ? `Lv. ${lv}`
-            : `Lv. ${lv}/${ascensionMaxLevels[as]}`}
+            ? levelText(lv)
+            : levelText(`${lv}/${ascensionMaxLevels[as]}`)}
         </MenuItem>
       )
     }),

@@ -1,4 +1,5 @@
 import { leadCharges, type UnledCharge } from '@genshin-optimizer/engine/sim'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { Box, Button, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { quickSx } from './ui'
@@ -29,6 +30,7 @@ export function RotationWarnings({
   disabled?: boolean
 }) {
   const { t } = useTranslation('page_team')
+  const simText = useSimText()
   return warnings.map((warning) => {
     /** The text with the Normal Attacks this warning asks for (`first`: the first rotation's) */
     const led = ({ text }: WarnedText, first: boolean) =>
@@ -52,7 +54,7 @@ export function RotationWarnings({
         }}
       >
         <Typography variant="body2" color="warning.main">
-          {warning}
+          {simText(warning)}
         </Typography>
         {fixes && (
           <Button

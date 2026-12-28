@@ -9,6 +9,7 @@ import {
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { allElementWithPhyKeys } from '@genshin-optimizer/gi/consts'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
+import { useSimText } from '@genshin-optimizer/gi/i18n'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
 import { useCounted } from '@genshin-optimizer/gi/usage'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
@@ -105,6 +106,7 @@ function GcsimContent({
 }) {
   const { t, i18n } = useTranslation(['page_team', 'page_character'])
   useCounted('export-gcsim')
+  const simText = useSimText()
   const database = useDatabase()
   const { gender } = useDBMeta()
   const team = useTeam(teamId)
@@ -382,7 +384,7 @@ function GcsimContent({
                       lineHeight: 1.45,
                     }}
                   >
-                    {n}
+                    {simText(n)}
                   </Typography>
                 ))}
               </Box>
