@@ -4,6 +4,20 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.128.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.128.0) (2026-12-28)
+
+### New
+
+- The Improve tab can pick the artifacts to level for your whole team: one button switches it to Team DPS, which counts every hit of the rotation. A character's menu in Team optimize opens it too.
+
+### Improved
+
+- The progress line of Team optimize and KQM Theorycrafting keeps moving during long runs instead of standing still for seconds.
+
+### Fixed
+
+- The ER calculator's How it works opens in front of the calculator, and closing it leaves the calculator open.
+
 ## [v1.127.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.127.0) (2026-12-28)
 
 ### Improved
