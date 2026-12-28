@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.130.0",
+    "date": "2026-12-28",
+    "new": [
+      "The next Stygian Onslaught season, Battle of Surging Thunder: its three bosses as the enemy, with their HP and RES, and their mechanics counted in the time to defeat them."
+    ],
+    "improved": [
+      "Stygian Onslaught bosses with modelled mechanics show the RES of all their phases at once. DPS and builds are always for the boss's main phase, and a team set to another one moves to it by itself."
+    ]
+  },
+  {
     "version": "1.129.0",
     "date": "2026-12-28",
     "improved": [
