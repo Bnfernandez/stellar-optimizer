@@ -126,12 +126,15 @@ describe('a member’s menu on Team optimize', () => {
   const MENU = 'Change, move or remove'
   const IMPROVE = 'Improve artifacts'
 
-  it('opens its Improve tab, its target as it was', async () => {
+  it('opens its Improve tab at the top, its target as it was', async () => {
     const team = played()
     optimizeFor(team, 'Bennett', HIT)
     await openTeam(team, 'optimize')
+    const scrollTo = vi.spyOn(window, 'scrollTo')
     click(MENU, panel('Members'))
+    expect(scrollTo).not.toHaveBeenCalled()
     click(IMPROVE)
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
     await waitFor(() => expect(text()).toContain('Artifacts to level'), slow)
     expect(text()).toContain('Bennett')
     expect(targetOf(team, 'Bennett')).toEqual(HIT)

@@ -83,6 +83,8 @@ export function MemberMenu({
           <MenuItem
             component={RouterLink}
             to={`/teams/${teamId}/${member.characterKey}/upopt`}
+            // (a tab opens where the last one was scrolled to: here far down the page)
+            onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}
           >
             {t('member.improve', 'Improve artifacts')}
           </MenuItem>
