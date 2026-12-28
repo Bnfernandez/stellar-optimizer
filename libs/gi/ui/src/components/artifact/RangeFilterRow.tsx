@@ -2,7 +2,7 @@ import { CustomNumberInput } from '@genshin-optimizer/common/ui'
 import { clamp } from '@genshin-optimizer/common/util'
 import { Box, Slider, Typography } from '@mui/material'
 import type { ReactNode } from 'react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useState } from 'react'
 
 /**
  * A filter range on one line: a plain label, the minimum, a slider and the maximum. Dragging
@@ -36,6 +36,9 @@ export function RangeFilterRow({
   const [sliderHigh, setSliderHigh] = useState(high)
   useEffect(() => setSliderLow(low), [low])
   useEffect(() => setSliderHigh(high), [high])
+  // (MUI's slider fails in a page drawn ahead: its effects run there without its element)
+  const [shown, setShown] = useState(false)
+  useLayoutEffect(() => setShown(true), [])
 
   const inputSx = {
     flex: '0 0 auto',
@@ -75,26 +78,28 @@ export function RangeFilterRow({
         }}
         disabled={disabled}
       />
-      <Slider
-        size="small"
-        sx={{ flex: '1 1 auto', minWidth: 64, mx: 1 }}
-        getAriaLabel={(index) => (index ? 'Maximum' : 'Minimum')}
-        value={[sliderLow, sliderHigh]}
-        onChange={(_e, value) => {
-          if (!Array.isArray(value)) return
-          setSliderLow(value[0])
-          setSliderHigh(value[1])
-        }}
-        onChangeCommitted={(_e, value) =>
-          Array.isArray(value) && setBoth(value[0], value[1])
-        }
-        valueLabelDisplay="auto"
-        min={min}
-        max={max}
-        step={1}
-        marks={marks}
-        disabled={disabled}
-      />
+      {shown && (
+        <Slider
+          size="small"
+          sx={{ flex: '1 1 auto', minWidth: 64, mx: 1 }}
+          getAriaLabel={(index) => (index ? 'Maximum' : 'Minimum')}
+          value={[sliderLow, sliderHigh]}
+          onChange={(_e, value) => {
+            if (!Array.isArray(value)) return
+            setSliderLow(value[0])
+            setSliderHigh(value[1])
+          }}
+          onChangeCommitted={(_e, value) =>
+            Array.isArray(value) && setBoth(value[0], value[1])
+          }
+          valueLabelDisplay="auto"
+          min={min}
+          max={max}
+          step={1}
+          marks={marks}
+          disabled={disabled}
+        />
+      )}
       <CustomNumberInput
         value={sliderHigh}
         onChange={(val) => setHigh(clamp(val ?? max, low, max))}
