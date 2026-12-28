@@ -26,7 +26,8 @@ const tooMany = ({ arts, background }: TeamOptSolveInput) => {
 
 /**
  * A run's searches of one member's builds: the best one, proven (`provenBest`). Where the proof gives
- * up: every build swept (`solveRaw`), or a careful fast search when there are too many.
+ * up: every build swept (`solveRaw`), or a careful fast search when there are too many. That alone
+ * where a proof isn't asked for.
  */
 export function createTeamSolver(solveRaw: TeamOptSolver): TeamOptSolver {
   /**
@@ -62,6 +63,10 @@ export function createTeamSolver(solveRaw: TeamOptSolver): TeamOptSolver {
       return best ?? undefined
     }
     const problem = searchProblemOf(input)
+    if (input.unproven) {
+      const best = await careful(problem, floor, undefined)
+      if (best !== undefined) return best ?? undefined
+    }
     const start = await fastSearch(problem, floor)
     const proven = await provenBest(problem, floor, start)
     if (proven) return keep(proven.best ? answerOf(proven.best) : null)

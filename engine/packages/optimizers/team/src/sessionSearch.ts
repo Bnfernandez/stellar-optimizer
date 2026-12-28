@@ -21,6 +21,7 @@ import {
 import type {
   TeamOptOption,
   TeamOptPick,
+  TeamOptSearchEffort,
   TeamOptSession,
   TeamOptSetChoice,
   TeamOptSetPair,
@@ -38,8 +39,9 @@ const MIXED_SET_RANKS = 3
 /** The most builds ranked in the sets a member has: its own and the next ones */
 const SAME_SET_RANKS = 6
 
-/** The most teams with a pick kept: the ranked weapons of a team, and a few picks of each */
-const PICKED_KEPT = 64
+/** The most teams with a pick kept: the ranked weapons of a team, and the picks its ranking plays */
+const PICKED_KEPT = 256
+const BACKGROUND: TeamOptSearchEffort = { background: true }
 
 /** A set ranker for the searches that need the exact solver: made once one does */
 type RankerSource = () => Promise<TeamOptSetRanker | undefined> | undefined
@@ -109,7 +111,7 @@ export function createSessionSearch(
     ck: CharacterKey,
     pick: TeamOptPick,
     cancelled: () => boolean,
-    background = false
+    effort: TeamOptSearchEffort = { background: false }
   ) => {
     const was = needsIn(before)
     const now = needsIn(team)
@@ -132,12 +134,12 @@ export function createSessionSearch(
           await breathe()
           if (cancelled()) throw new TeamOptCancelled()
         },
-        background
+        effort
       )
       if (!settled || !member || cancelled()) return team
       const weapon = database.weapons.get(settled.weaponIds[ck] ?? '')
       const again =
-        weapon && (await search(settled, member, weapon, pick, background))
+        weapon && (await search(settled, member, weapon, pick, effort))
       if (again?.found) assign(settled, member, again.found.artifactIds)
       else if (pick.setPair) return team
       return settled
@@ -211,7 +213,7 @@ export function createSessionSearch(
     s: TeamState,
     member: TeamOptMember,
     weapon: ICachedWeapon,
-    background: boolean
+    effort: TeamOptSearchEffort
   ) => {
     const ck = member.characterKey
     const optConfig = optConfigs[ck]
@@ -220,7 +222,7 @@ export function createSessionSearch(
     const pool = poolIn(s, member)
     const input: TeamOptSolveInput = {
       characterKey: ck,
-      background,
+      ...effort,
       arts: pool,
       objective: problem.objective,
       constraints: problem.constraints,
@@ -282,10 +284,10 @@ export function createSessionSearch(
     member: TeamOptMember,
     weapon: ICachedWeapon,
     { set, setPair }: TeamOptSetChoice,
-    background = false,
+    effort: TeamOptSearchEffort = { background: false },
     rankerOf?: RankerSource
   ) => {
-    const base = searchInput(s, member, weapon, background)
+    const base = searchInput(s, member, weapon, effort)
     if (!base) return undefined
     const { problem, input } = base
     if (!set && !setPair) return { problem, found: await solve(input) }
@@ -434,7 +436,7 @@ export function createSessionSearch(
     cancelled: () => boolean,
     rankerOf: RankerSource
   ): Promise<TeamOptOption[]> => {
-    const base = searchInput(s, member, weapon, true)
+    const base = searchInput(s, member, weapon, BACKGROUND)
     if (!base || base.input.exclusion.twoTwo?.length || cancelled()) return []
     const { input, problem } = base
     const pairs = new Map(
@@ -478,7 +480,7 @@ export function createSessionSearch(
       if (!pair || cancelled()) break
       add(
         pair,
-        await search(s, member, weapon, { setPair: pair }, true, rankerOf)
+        await search(s, member, weapon, { setPair: pair }, BACKGROUND, rankerOf)
       )
       known.push(pair)
     }
@@ -492,7 +494,7 @@ export function createSessionSearch(
     unmetNow: ReadonlySet<string>,
     cancelled: () => boolean
   ): Promise<TeamOptOption[]> => {
-    const base = searchInput(s, member, weapon, true)
+    const base = searchInput(s, member, weapon, BACKGROUND)
     if (!base) return []
     const own = artsIn(s, member.characterKey)
     const builds = await nextBuilds(
@@ -536,7 +538,7 @@ export function createSessionSearch(
       needsSettle: boolean
     ): Promise<TeamOptOption | undefined> => {
       if (cancelled()) return undefined
-      const searched = await search(s, member, w, pick, true)
+      const searched = await search(s, member, w, pick, BACKGROUND)
       const option = optionOf(unmetNow, w, searched)
       if (!option) return undefined
       const own = { ...pick, weaponId: w.id }
@@ -547,7 +549,7 @@ export function createSessionSearch(
         team.builds[ck] = bySlot(database, searched.found.artifactIds)
         team.weaponIds[ck] = w.id
         const settled = needsSettle
-          ? await settle(team, s, ck, own, cancelled, true)
+          ? await settle(team, s, ck, own, cancelled, BACKGROUND)
           : team
         if (!cancelled() && !pick.setPair)
           keepPicked(pickKeyOf(s, ck, own), settled)
@@ -576,7 +578,7 @@ export function createSessionSearch(
     if (scope === 'weapons')
       return { best, weapons: weapons.sort(byValue), sets: [] }
     const sets: TeamOptOption[] = []
-    const base = searchInput(s, member, weapon, true)
+    const base = searchInput(s, member, weapon, BACKGROUND)
     let making: ReturnType<RankerSource>
     const rankerOf = () => {
       making ??= base && solveRaw.createSetRanker?.(base.input)
@@ -597,7 +599,7 @@ export function createSessionSearch(
         const searched =
           base && found
             ? { problem: base.problem, found }
-            : await search(s, member, weapon, choice, true, rankerOf)
+            : await search(s, member, weapon, choice, BACKGROUND, rankerOf)
         // Keep an eligible set visible even if its builds miss a requirement.
         const option = optionOf(unmetNow, weapon, searched, choice)
         if (option) sets.push(option)
