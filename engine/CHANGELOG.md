@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-28 18:20 +05:30 · pending · calc/wr, optimizers/character: generated code writes a long sum or product in pieces of 200 (`MAX_OPERANDS`), from the left, so with the same value bit for bit: Safari can't compile one of thousands in a worker ("Out of memory")
 - 2026-12-28 16:39 +05:30 · ad400b64 · optimizers/team: gear can be tried on a result (and its options ranked) whose team misses the minimums or set rules set since: without rounds (`maxRounds` 0) nothing is searched, so nothing stops it as a run without a result; the figures say who is below
 - 2026-12-28 16:30 +05:30 · 504976cb · data/keymap: the CRIT DMG that counts on Stellar Swirl's Anemo part (`stellarswirlAnemo_critDMG_`) has its name, so it shows as a percentage
 - 2026-12-28 16:20 +05:30 · d053f83f · data/stats: the 7.4 beta’s values as of 7.3.52 (Pingmo, Qingping, the Enlightened kits of Xiao, Zhongli, Ganyu, Keqing, Hu Tao and Shenhe)
