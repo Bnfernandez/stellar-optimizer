@@ -100,8 +100,20 @@ export interface KqmDoneRun {
  * The last KQM result per team, so that it is still there after visiting another page (one object
  * per result: views cache their work by it). Also saved in the database, for after a reload.
  */
-const lastRuns: Record<string, KqmRunState> = {}
+const lastRuns = new Map<string, KqmRunState>()
 type KqmDone = Extract<KqmRunState, { type: 'done' }>
+/** Results kept of teams that are not on the page: each takes megabytes, and is saved too */
+const RUNS_KEPT = 8
+/** The teams whose result the page shows, and how many of its parts do */
+const onPage = new Map<string, number>()
+function remember(key: string, state: KqmRunState) {
+  lastRuns.delete(key)
+  lastRuns.set(key, state)
+  const away = [...lastRuns].filter(
+    ([k, { type }]) => type === 'done' && !onPage.has(k)
+  )
+  for (const [k] of away.slice(0, -RUNS_KEPT)) lastRuns.delete(k)
+}
 
 const memberKeys = (database: ArtCharDatabase, teamId: string) =>
   teamOptMembers(database, teamId).map((m) => m.characterKey as string)
@@ -117,9 +129,9 @@ function lastRun(database: ArtCharDatabase, teamId: string): KqmRunState {
     sameBuildRoster(run.result.builds, members) &&
     (run.roster === undefined ||
       sameRoster(run.roster, teamRoster(database, teamId)))
-  const cached = lastRuns[key]
-  if (cached?.type === 'done' && !fits(cached)) delete lastRuns[key]
-  if (!lastRuns[key]) {
+  const cached = lastRuns.get(key)
+  if (cached?.type === 'done' && !fits(cached)) lastRuns.delete(key)
+  if (!lastRuns.has(key)) {
     const saved = database.teamKqmResults.getRun(teamId)
     const run = saved?.run as unknown as Partial<KqmDone> | undefined
     if (
@@ -131,14 +143,14 @@ function lastRun(database: ArtCharDatabase, teamId: string): KqmRunState {
       saved.members.every((member) => members.includes(member)) &&
       fits(run as KqmDone)
     )
-      lastRuns[key] = {
+      remember(key, {
         ...(run as KqmDone),
         runTeamOpt: run.runTeamOpt ?? run.teamOpt,
         rotation: run.rotation ?? 'entered',
         savedAt: saved.savedAt,
-      }
+      })
   }
-  return lastRuns[key] ?? { type: 'idle' }
+  return lastRuns.get(key) ?? { type: 'idle' }
 }
 
 /** A run's progress as the page shows it */
@@ -392,7 +404,7 @@ function keep(
       ? { ...s, savedAt: Date.now() }
       : s
   const key = teamRunKey(database, teamId)
-  lastRuns[key] = next
+  remember(key, next)
   // a new result replaces the saved one (an error keeps it), after the page shows it: saving
   // copies the whole result
   if (
@@ -402,7 +414,7 @@ function keep(
     setTimeout(() => {
       // (discarded or replaced meanwhile: not saved)
       if (
-        lastRuns[key] !== next ||
+        lastRuns.get(key) !== next ||
         !database.teams.get(teamId) ||
         !next.roster ||
         !sameRoster(next.roster, teamRoster(database, teamId))
@@ -573,6 +585,19 @@ const runEnemyNow = (database: ArtCharDatabase, teamId: string) => {
   return team && runEnemyOf(kqmEnemyTeam(team))
 }
 
+/** The results put aside last for a rotation found: Undo has them as they were, with their picks */
+let putAside: KqmRunState[] = []
+/**
+ * A result that another takes the place of, as long as there is room for it: Undo can be used for as
+ * long as the page is open, for each of a team's variants
+ */
+function replaced(state: KqmRunState): () => KqmRunState | undefined {
+  if (state.type !== 'done') return () => state
+  putAside = [state, ...putAside].slice(0, RUNS_KEPT)
+  const ref = new WeakRef(state)
+  return () => ref.deref()
+}
+
 /**
  * Makes a run done elsewhere (a rotation search's) the team's last one, as if the tab had run it
  * now: its rotation is the one written since. Gives back what puts the one before back.
@@ -584,11 +609,9 @@ export function adoptKqmRun(
 ): () => void {
   const key = teamRunKey(database, teamId)
   const runs = database.teamKqmResults
-  const before = {
-    shown: lastRun(database, teamId),
-    run: runs.getRun(teamId),
-    summary: runs.getSummary(teamId),
-  }
+  const before = replaced(lastRun(database, teamId))
+  const putRunBack = runs.keepRun(teamId)
+  const summary = runs.getSummary(teamId)
   const dropped = dropJob(database, teamId)
   const teamOpt = kqmRunTeamOpt(database.teams.get(teamId)?.teamOpt)
   const start = runStart(database, teamId, teamOpt)
@@ -609,10 +632,12 @@ export function adoptKqmRun(
   notifyRun(key)
   return () => {
     dropJob(database, teamId)
-    if (before.shown.type === 'idle') delete lastRuns[key]
-    else lastRuns[key] = before.shown
-    runs.setRun(teamId, before.run)
-    runs.setSummary(teamId, before.summary)
+    const shown = before()
+    // (let go meanwhile: read from the saved one again)
+    if (!shown || shown.type === 'idle') lastRuns.delete(key)
+    else remember(key, shown)
+    putRunBack()
+    runs.setSummary(teamId, summary)
     notifyRun(key)
     if (dropped?.state.isFinishing) dropped.again()
   }
@@ -913,6 +938,46 @@ export function useKqmRunning(teamId: string) {
   return useSyncExternalStore(subscribe, () => jobs.has(key))
 }
 
+/** A team's run as a list shows it: without its result, which takes megabytes */
+export type KqmRunBrief =
+  | { type: 'idle' | 'done' }
+  | {
+      type: 'running'
+      /** The DPS of the builds found so far */
+      earlyDps?: number
+    }
+  | { type: 'error'; failure: RunFailure }
+
+function runBrief(database: ArtCharDatabase, teamId: string): KqmRunBrief {
+  const key = teamRunKey(database, teamId)
+  const state = jobs.get(key)?.state ?? lastRuns.get(key)
+  if (state?.type === 'error') return state
+  if (state?.type !== 'running') return { type: state?.type ?? 'idle' }
+  const { early } = state
+  return {
+    type: 'running',
+    ...(early && {
+      earlyDps: early.result.after.total / (early.runTeamOpt.rotationTime || 1),
+    }),
+  }
+}
+
+/** A team's run in brief, for a list: ends a little after the run, whose page shows its result first */
+export function useKqmRunBrief(teamId: string): KqmRunBrief {
+  const database = useDatabase()
+  const key = teamRunKey(database, teamId)
+  const [brief, setBrief] = useState(() => runBrief(database, teamId))
+  useEffect(() => {
+    setBrief(runBrief(database, teamId))
+    return subscribeRun(key, () => {
+      const next = runBrief(database, teamId)
+      if (next.type === 'done') startTransition(() => setBrief(next))
+      else setBrief(next)
+    })
+  }, [database, teamId, key])
+  return brief
+}
+
 /** A KQM mode run of the team (`runTeamKqm`): its state, start, cancel and discard */
 export function useKqmRun(teamId: string) {
   const database = useDatabase()
@@ -936,6 +1001,14 @@ export function useKqmRun(teamId: string) {
   )
   const activeRoster = teamRoster(database, teamId)
   useEffect(() => {
+    onPage.set(key, (onPage.get(key) ?? 0) + 1)
+    return () => {
+      const others = (onPage.get(key) ?? 1) - 1
+      if (others) onPage.set(key, others)
+      else onPage.delete(key)
+    }
+  }, [key])
+  useEffect(() => {
     setState(runState(database, teamId))
     return subscribeRun(key, () => {
       const next = runState(database, teamId)
@@ -955,7 +1028,7 @@ export function useKqmRun(teamId: string) {
     cancelJob(jobs.get(key))
   }, [key])
   const clear = useCallback(() => {
-    delete lastRuns[key]
+    lastRuns.delete(key)
     database.teamKqmResults.setRun(teamId, undefined)
     database.teamKqmResults.setSummary(teamId, undefined)
     notifyRun(key)
@@ -964,7 +1037,7 @@ export function useKqmRun(teamId: string) {
     markRunning(database, teamId)
     notifyRun(key)
   }, [database, teamId, key])
-  const previous = lastRuns[key]
+  const previous = lastRuns.get(key)
   const lastResult = previous?.type === 'done' ? previous : undefined
   return {
     state,
