@@ -254,7 +254,7 @@ export async function optimizeTeam({
   // Minimums come first. An Energy Recharge minimum no build can reach, whatever the weapon (every
   // stat at its best in each slot, among every piece the member may use), stops the run before any
   // search, unless the team's energy weapons may lower it (the ER calculator's, or a weapon's Energy
-  // for the member): the run sees those.
+  // for the member): the run sees those. (Without rounds there is no search to stop.)
   const outOfReach: Partial<Record<CharacterKey, TeamOptShortfall[]>> = {}
   /** Every piece `member` may use, whoever holds it */
   const poolOf = (member: TeamOptMember) => {
@@ -294,6 +294,7 @@ export async function optimizeTeam({
     const { characterKey } = member
     const optConfig = optConfigs[characterKey]
     if (
+      !maxRounds ||
       !optConfig ||
       erMayDrop(characterKey) ||
       givesTeamEr.some((m) => m.characterKey !== characterKey) ||

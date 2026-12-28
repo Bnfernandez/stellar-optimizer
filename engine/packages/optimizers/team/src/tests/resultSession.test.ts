@@ -167,6 +167,55 @@ describe("a saved result's session", () => {
     expect(Math.abs(estimate / picked.after.total - 1)).toBeLessThan(0.01)
   })
 
+  const energyMinimum = (value: number) => ({
+    statFilters: {
+      [JSON.stringify(['basic', 'enerRech_'])]: [{ value, disabled: false }],
+    },
+  })
+  it.each([
+    ['a minimum within reach', energyMinimum(215)],
+    ['a minimum out of reach', energyMinimum(900)],
+    ['set rules', { artSetExclusion: { [SETS[0]]: [2, 4] } }],
+  ] as const)('tries gear on a team that misses %s set since the run', async (_, since) => {
+    const { database, job, builds, harp } = stellarTeam()
+    database.arts.new({
+      setKey: SETS[0],
+      slotKey: 'flower',
+      mainStatKey: 'hp',
+      rarity: 5,
+      level: 20,
+      location: '',
+      lock: false,
+      substats: [{ key: 'enerRech_', value: 32.4 }],
+    })
+    const result = recalculateTeamOpt(database, job, {
+      builds,
+      weapons: {},
+      optimized: ['Vesna', 'Faruzan', 'Anastasya'],
+    })
+    const [vesna] = database.teams.get(job.teamId)!.loadoutData
+    database.optConfigs.set(
+      database.teamChars.get(vesna!.teamCharId)!.optConfigId,
+      since as Parameters<typeof database.optConfigs.set>[1]
+    )
+
+    const session = await teamOptResultSession(
+      database,
+      job,
+      result,
+      localSolve
+    )
+    const picked = (await session!.pick(
+      { Anastasya: { weaponId: harp.id } },
+      'Anastasya'
+    ))!
+    expect(picked.weapons.Anastasya).toBe(harp.id)
+    expect(picked.builds.Vesna).toEqual(result.builds.Vesna)
+    expect(picked.after.total).toBeLessThan(result.after.total * 0.99)
+    expect(picked.rankings.weapons.length).toBeGreaterThan(1)
+    expect(!!picked.after.unmet.Vesna?.length).toBe('statFilters' in since)
+  })
+
   /** The team's session, with a second piece of Vesna's set in some slots */
   async function withSpares() {
     const { database, job, builds, breezeborne } = stellarTeam()

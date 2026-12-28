@@ -645,7 +645,7 @@ export default memo(function TeamBuildWorkspace({
     result?.savedAt,
     NO_PICKS
   )
-  const { picks, view: pickView } = teamPicked
+  const { picks, view: pickView, isRunShown } = teamPicked
   const [gearComparison, setGearComparison] = useStateOf<
     TeamOptGearComparison | undefined
   >(result?.savedAt, undefined)
@@ -655,7 +655,8 @@ export default memo(function TeamBuildWorkspace({
     result?.result.optimized[0]
   )
   const sessionOfResult = useResultSession(result, sessionOf)
-  const hasPicks = !!gearComparison || Object.keys(picks).length > 0
+  const hasPicks =
+    !!gearComparison || (Object.keys(picks).length > 0 && !isRunShown)
   const shownBase = useMemo(
     () =>
       picked && gearComparison
