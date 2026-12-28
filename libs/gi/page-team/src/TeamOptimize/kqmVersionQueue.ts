@@ -20,6 +20,7 @@ import { versionRoot, versionsOf } from './kqmVersions'
 import { NoFirstBuilds } from './rotationSearchRun'
 import type { RotationPlayed } from './rotationSearchSource'
 import { kqmRotationId, writtenRotationOf } from './rotationStore'
+import { loggedFailure } from './runFailure'
 import { cancelKqmRun, kqmRunEnd, kqmSummaryFresh } from './useKqmRun'
 
 /*
@@ -262,7 +263,7 @@ async function runSearch(
       onView: showNow,
     })
   } catch (e) {
-    if (!(e instanceof NoFirstBuilds)) console.error(e)
+    if (!(e instanceof NoFirstBuilds)) loggedFailure(e)
   }
   const wasStopped = own.stopped
   // (its run is all that is left: Stop ends that at once)
@@ -345,7 +346,7 @@ async function workOff() {
         await kqmRunEnd(database, job.id)
       }
     } catch (e) {
-      console.error(e)
+      loggedFailure(e)
     }
     searching = undefined
     done = [...done, job]

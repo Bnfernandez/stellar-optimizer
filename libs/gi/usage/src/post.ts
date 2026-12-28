@@ -82,9 +82,10 @@ export const MAX_SECONDS_LISTED = 20
 
 /**
  * An error's text without what is the visitor's: of an address only its file's name (no team id,
- * query or player's number), of a bad JSON's text, which browsers quote, nothing
+ * query or player's number), of a bad JSON's text, which browsers quote, nothing, and `names` (whom
+ * the visitor plays, and with what: GAME_NAMES) as what is said instead
  */
-export const cleanText = (text: string) =>
+export const cleanText = (text: string, names: ReadonlyMap<string, string>) =>
   text
     .replace(/\b(?:data|blob):[^\s)'"]+/g, '(data)')
     .replace(
@@ -99,6 +100,7 @@ export const cleanText = (text: string) =>
       '"…" is not valid JSON'
     )
     .replace(/(JSON Parse error: [^"'`]*)["'`][\s\S]*/, '$1"…"')
+    .replace(/[A-Za-z]+/g, (word) => names.get(word) ?? word)
 
 /** A browser's language without its country; Chinese by its script, which the site has two of */
 export function languageOf(tag: string) {

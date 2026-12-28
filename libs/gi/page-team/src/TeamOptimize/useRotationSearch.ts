@@ -74,7 +74,7 @@ import {
   useRotationSettings,
 } from './rotationStore'
 import type { RunFailure } from './runFailure'
-import { runFailureOf, whyOf } from './runFailure'
+import { loggedFailure, whyOf } from './runFailure'
 import { yieldToPage } from './yieldToPage'
 
 /** What a search is for: a tab's team, its rotation if one is written, and its last run's builds */
@@ -386,8 +386,7 @@ export function useRotationSearch({
         live((e: unknown) => {
           const isKnown = e instanceof NoFirstBuilds
           if (!isKnown && token.cancelled) return
-          if (!isKnown) console.error(e)
-          const failure = isKnown ? e.failure : runFailureOf(e)
+          const failure = isKnown ? e.failure : loggedFailure(e)
           endRun('failed', whyOf(failure))
           setError(failure)
         })

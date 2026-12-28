@@ -85,6 +85,7 @@ import {
   writeStored,
   writtenRotationOf,
 } from './rotationStore'
+import { loggedFailure } from './runFailure'
 import type { TeamOptUpdate } from './useTeamOpt'
 import { kqmRotationUpdate } from './useTeamOpt'
 import { yieldToPage } from './yieldToPage'
@@ -214,7 +215,7 @@ export function applySavedRotation(
   try {
     result = simulateWritten(playback.options)
   } catch (error) {
-    console.error(error)
+    loggedFailure(error)
     return false
   }
   return playback.apply(result)
@@ -273,7 +274,7 @@ async function playRotation(
       ? (await previewRotation(playback.options, cancelled))?.result
       : await simulateWrittenAsync(playback.options, cancelled)
   } catch (error) {
-    console.error(error)
+    loggedFailure(error)
     return undefined
   }
   await pause?.()

@@ -240,6 +240,16 @@ describe('left out', () => {
     expect(JSON.stringify(problems)).not.toContain('own words')
   })
 
+  it('whom the visitor plays, and with what', async () => {
+    beOnSite()
+    console.error('No weapon for HuTao', errorAt('No StaffOfHoma of HuTao'))
+    const problem = await one()
+    expect(problem.message).toBe(
+      'No weapon for (character) TypeError: No (weapon) of (character)'
+    )
+    expect(JSON.stringify(problem)).not.toMatch(/HuTao|Homa/)
+  })
+
   it('an error that cannot be read', async () => {
     const error = new Error('x')
     Object.defineProperty(error, 'message', {

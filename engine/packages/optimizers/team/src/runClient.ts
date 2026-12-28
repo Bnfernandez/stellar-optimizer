@@ -1,26 +1,18 @@
-import type { PostedError } from '@genshin-optimizer/common/util'
 import { errorFrom, workerFailure } from '@genshin-optimizer/common/util'
 import { databaseSnapshot } from '@genshin-optimizer/engine/team'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { ArtCharDatabase } from '@genshin-optimizer/gi/db'
 import type { TeamOptPickReply, TeamOptPickRequest } from './pickClient'
-import type { TeamOptPoolCauses } from './poolCauses'
+import type { PostedFailure } from './postedFailure'
+import { failureFrom } from './postedFailure'
 import type { TeamOptStatus } from './runSolver'
 import type { TeamOptRunJob, TeamOptRunUpdates } from './runTeam'
 import type {
-  TeamOptEmptySlot,
   TeamOptGearComparison,
   TeamOptMemberOptions,
   TeamOptResult,
-  TeamOptShortfall,
 } from './solveTypes'
-import {
-  TeamOptCancelled,
-  TeamOptRequirementsUnmet,
-  TeamOptSetRulesUnmet,
-  TeamOptSettingsError,
-  TeamOptSlotsUnfilled,
-} from './solveTypes'
+import { TeamOptCancelled } from './solveTypes'
 
 /**
  * A member's rankings as the worker posts them: its sets left out only when `setOptions` carried
@@ -63,24 +55,7 @@ export type TeamOptWorkerReply =
   | { type: 'gearComparisons'; comparisons: TeamOptGearComparison[] }
   | { type: 'done' }
   | { type: 'unavailable'; message: string }
-  | {
-      type: 'requirements'
-      shortfalls: Partial<Record<CharacterKey, TeamOptShortfall[]>>
-      kept?: Partial<Record<CharacterKey, TeamOptShortfall[]>>
-      pool?: TeamOptPoolCauses
-    }
-  | {
-      type: 'sets'
-      characterKeys: CharacterKey[]
-      kept?: Partial<Record<CharacterKey, TeamOptShortfall[]>>
-      pool?: TeamOptPoolCauses
-    }
-  | {
-      type: 'slots'
-      slots: Partial<Record<CharacterKey, TeamOptEmptySlot[]>>
-      pool?: TeamOptPoolCauses
-    }
-  | ({ type: 'error'; isSettings?: boolean } & PostedError)
+  | PostedFailure
 
 /**
  * Posts a run's progress until `stop`: on a timer, and at the run's steps, since a search on the
@@ -302,24 +277,12 @@ export function startTeamOptWorker(
           finish(new TeamOptWorkerUnavailable(data.message))
           break
         case 'requirements':
-          finish(
-            new TeamOptRequirementsUnmet(data.shortfalls, data.kept, data.pool),
-            true
-          )
-          break
         case 'sets':
-          finish(
-            new TeamOptSetRulesUnmet(data.characterKeys, data.kept, data.pool),
-            true
-          )
-          break
         case 'slots':
-          finish(new TeamOptSlotsUnfilled(data.slots, data.pool), true)
+          finish(failureFrom(data), true)
           break
         case 'error':
-          finish(
-            errorFrom(data, data.isSettings ? TeamOptSettingsError : Error)
-          )
+          finish(failureFrom(data))
           break
       }
     }

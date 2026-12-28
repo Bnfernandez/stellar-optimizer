@@ -1,4 +1,6 @@
 // biome-ignore lint/style/noRestrictedImports: Wrangler bundles this and knows no aliases
+import { GAME_NAMES } from '../../../libs/gi/usage/src/gameNames'
+// biome-ignore lint/style/noRestrictedImports: Wrangler bundles this and knows no aliases
 import names from '../../../libs/gi/usage/src/names.json'
 import {
   cleanText,
@@ -178,7 +180,7 @@ const isTrail = (value: unknown): value is string =>
 
 const textOf = (value: unknown, max: number) =>
   typeof value === 'string'
-    ? cleanText(value.slice(0, 2 * max)).slice(0, max)
+    ? cleanText(value.slice(0, 2 * max), GAME_NAMES).slice(0, max)
     : ''
 
 /** Not one of the site's files: an ad blocker stopped it, as it does Cloudflare's own counter */

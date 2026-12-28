@@ -1,4 +1,5 @@
 import type { EarlyProblem } from './early'
+import { GAME_NAMES } from './gameNames'
 import type { ProblemKind } from './names'
 import { cleanText, MAX_MESSAGE, MAX_STACK, stackFrames } from './post'
 import { countProblem, isAlso } from './visit'
@@ -38,7 +39,10 @@ function report(
   const error = values.find(isError)
   const known = error && counted.get(error)
   if (known) return isAlso(known, kind, components && placesOf(components))
-  const message = cleanText(values.map(words).join(' ')).slice(0, MAX_MESSAGE)
+  const message = cleanText(values.map(words).join(' '), GAME_NAMES).slice(
+    0,
+    MAX_MESSAGE
+  )
   const stack = error?.stack || values.map(placeOf).find(Boolean) || place
   // (an extension's error can crash the app all the same)
   if (HARMLESS.test(message) || (kind !== 'crash' && isForeign(stack))) return
@@ -81,7 +85,7 @@ const placeOf = (value: unknown) =>
 const placesOf = (stack?: string) =>
   stackFrames(stack)
     .slice(0, MAX_FRAMES)
-    .map((line) => cleanText(line.trim()))
+    .map((line) => cleanText(line.trim(), GAME_NAMES))
     .join('\n')
     .slice(0, MAX_STACK) || undefined
 

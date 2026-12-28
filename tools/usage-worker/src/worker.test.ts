@@ -286,7 +286,7 @@ describe('errors', () => {
         {
           ...problem,
           message:
-            'Failed: https://stellaroptimizer.com/#/teams/myteam?uid=812345678',
+            'Failed for HuTao: https://stellaroptimizer.com/#/teams/myteam?uid=812345678',
           stack: 'at f (https://stellaroptimizer.com/assets/app-1.js:1:200)',
           trail: ['0 home', '3 hello there', 'x', '9 undo; drop'],
           running: ['kqm', 'mine'],
@@ -300,7 +300,9 @@ describe('errors', () => {
       rows('SELECT * FROM problem'),
       rows('SELECT * FROM problem_visit'),
     ])
-    expect(kept).not.toMatch(/myteam|812345678|hello|drop|gossip|mine|https/)
+    expect(kept).not.toMatch(
+      /HuTao|myteam|812345678|hello|drop|gossip|mine|https/
+    )
     expect(rows('SELECT stack FROM problem')).toEqual([
       { stack: 'at f (app-1.js:1:200)' },
     ])

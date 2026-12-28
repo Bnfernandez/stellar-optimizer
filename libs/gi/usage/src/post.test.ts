@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, problemKey } from './post'
+import { GAME_NAMES } from './gameNames'
+import { cleanText as cleanTextOf, problemKey } from './post'
 
 const HOST = 'https://stellaroptimizer.com'
+const cleanText = (text: string) => cleanTextOf(text, GAME_NAMES)
 
 describe('the text of an error', () => {
   it('keeps of an address only the name of its file, and the place in it', () => {
@@ -34,6 +36,18 @@ describe('the text of an error', () => {
         `JSON Parse error: Unexpected identifier "My"`,
         `JSON Parse error: Unexpected identifier "…"`,
       ],
+    ])
+      expect(cleanText(text)).toBe(clean)
+  })
+
+  it('says that it was a character, a weapon or a set, not which', () => {
+    for (const [text, clean] of [
+      [
+        'No build for HuTao, TravelerAnemo',
+        'No build for (character), (character)',
+      ],
+      ["reading 'StaffOfHoma'", "reading '(weapon)'"],
+      ['at char_Mona.GladiatorsFinale4', 'at char_(character).(set)4'],
     ])
       expect(cleanText(text)).toBe(clean)
   })

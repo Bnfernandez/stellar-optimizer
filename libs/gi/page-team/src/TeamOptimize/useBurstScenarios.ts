@@ -77,7 +77,7 @@ import {
   playedRotationKey,
   useRotationSettings,
 } from './rotationStore'
-import { runFailureOf, whyOf } from './runFailure'
+import { loggedFailure, whyOf } from './runFailure'
 import { yieldToPage } from './yieldToPage'
 
 /** What a tab's Burst scenarios are of: its rotation, its settings now, and its last run's builds */
@@ -476,8 +476,8 @@ export function useBurstScenarios({
       },
     })
       .catch((error) => {
-        console.error(error)
-        endRun?.('failed', whyOf(runFailureOf(error)))
+        const failure = loggedFailure(error)
+        endRun?.('failed', whyOf(failure))
         return false
       })
       .then(

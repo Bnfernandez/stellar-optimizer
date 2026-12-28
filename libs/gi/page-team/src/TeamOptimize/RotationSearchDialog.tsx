@@ -42,7 +42,7 @@ import type { ErShort, RotationPlayed } from './rotationSearchSource'
 import type { FoundRotation, SearchOutcome } from './rotationSearchView'
 import { listedRotations, yoursToBeat } from './rotationSearchView'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure } from './runFailure'
 import { listOf } from './SlotsUnfilled'
 import { hairline, insetSx, numSx, type } from './ui'
 import { useKqmRunning } from './useKqmRun'
@@ -138,8 +138,7 @@ function SearchDialog({
           if (isShown.current) latest.current.onClose()
         })
       } catch (error) {
-        console.error(error)
-        failure = runFailureOf(error)
+        failure = loggedFailure(error)
       }
       if (isUsed || !isShown.current) return
       setUsing(undefined)

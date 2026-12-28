@@ -1,7 +1,8 @@
-import type { PostedError } from '@genshin-optimizer/common/util'
 import { errorFrom, workerFailure } from '@genshin-optimizer/common/util'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { ArtCharDatabase } from '@genshin-optimizer/gi/db'
+import type { PostedFailure } from './postedFailure'
+import { failureFrom } from './postedFailure'
 import {
   lendWorker,
   type TeamOptWorkerMessage,
@@ -61,7 +62,7 @@ export type TeamOptPickReply =
   | { type: 'pickFigures'; id: number; view: TeamOptPickView }
   | { type: 'picked'; id: number; picked?: Picked }
   | { type: 'pickRanked'; id: number; rankings?: TeamOptMemberOptions }
-  | ({ type: 'pickError'; id: number } & PostedError)
+  | { type: 'pickError'; id: number; failure: PostedFailure }
 
 interface Asked {
   resolve: (reply: TeamOptWorkerReply | undefined) => void
@@ -163,7 +164,7 @@ class PickWorker {
       const asked = this.asked.get(reply.id)
       if (!asked?.isCancelled?.()) asked?.onFigures?.(reply.view)
     } else if (reply.type === 'pickError')
-      this.settle(reply.id)?.reject(errorFrom(reply))
+      this.settle(reply.id)?.reject(failureFrom(reply.failure))
     else this.settle(reply.id)?.resolve(reply)
   }
 

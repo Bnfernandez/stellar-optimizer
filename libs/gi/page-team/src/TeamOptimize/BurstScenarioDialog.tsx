@@ -32,7 +32,7 @@ import { DialogHead } from './OptionTile'
 import { YourRotation } from './RotationSearchDialog'
 import { RunProblem } from './RunProblem'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure } from './runFailure'
 import { hairline, numSx, type } from './ui'
 import type { BurstScenarioInput, UsedBurstPlan } from './useBurstScenarios'
 import { useBurstScenarios } from './useBurstScenarios'
@@ -176,8 +176,7 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
         if (isShown.current) onClose()
       })
     } catch (error) {
-      console.error(error)
-      failure = runFailureOf(error)
+      failure = loggedFailure(error)
     }
     if (isUsed || !isShown.current) return
     setUsing(false)
