@@ -237,28 +237,28 @@ const CF_WEB_ANALYTICS_TOKENS: Record<string, string> = {
 /** The site search engines show (canonical links, sitemap): the released one, not the beta */
 const PUBLIC_HOST = 'stellaroptimizer.com'
 const BETA_HOST = 'gi-beta73.github.io'
+const siteHost = released ? PUBLIC_HOST : BETA_HOST
 // the beacon finds its config by the data-cf-beacon attribute when inserted this way
-const CF_BEACON_INLINE = `(() => {
+const cfBeacon = (host: string) => `(() => {
   try {
     const q = new URLSearchParams(location.search)
     if (q.get('notrack') === 'off') localStorage.removeItem('stellar-notrack')
     else if (q.has('notrack')) localStorage.setItem('stellar-notrack', '1')
     if (localStorage.getItem('stellar-notrack')) return
   } catch {}
-  const token = ${JSON.stringify(CF_WEB_ANALYTICS_TOKENS)}[location.hostname.replace(/^www./, '')]
-  if (!token) return
+  if (location.hostname.replace(/^www[.]/, '') !== ${JSON.stringify(host)}) return
   const s = document.createElement('script')
   s.type = 'module'
   s.src = 'https://static.cloudflareinsights.com/beacon.min.js'
-  s.dataset.cfBeacon = JSON.stringify({ token })
+  s.dataset.cfBeacon = JSON.stringify({ token: ${JSON.stringify(CF_WEB_ANALYTICS_TOKENS[host])} })
   document.head.appendChild(s)
 })()`
-function cloudflareWebAnalyticsPlugin(): Plugin {
+function cloudflareWebAnalyticsPlugin(host: string): Plugin {
   return {
     name: 'cf-web-analytics',
     apply: 'build',
     transformIndexHtml: () => [
-      { tag: 'script', children: CF_BEACON_INLINE, injectTo: 'body' },
+      { tag: 'script', children: cfBeacon(host), injectTo: 'body' },
     ],
   }
 }
@@ -446,13 +446,13 @@ export default defineConfig(({ command }) => ({
     buildVersionPlugin(),
     earlyWatchPlugin(),
     importAgainPlugin(),
-    cloudflareWebAnalyticsPlugin(),
+    cloudflareWebAnalyticsPlugin(siteHost),
     // static landing pages (/<name>-optimizer/, /optimizers/), sitemap.xml and robots.txt
     seoPagesPlugin({
-      siteUrl: `https://${released ? PUBLIC_HOST : BETA_HOST}/`,
+      siteUrl: `https://${siteHost}/`,
       publicSiteUrl: `https://${PUBLIC_HOST}/`,
       siteName: 'Stellar Optimizer',
-      bodyEndHtml: `<script>${CF_BEACON_INLINE}</script>`,
+      bodyEndHtml: `<script>${cfBeacon(siteHost)}</script>`,
       upcoming: new Set(beta.characters),
       // the released-only build: no beta characters' pages, no beta weapons or sets in rankings
       exclude: released
@@ -475,6 +475,9 @@ export default defineConfig(({ command }) => ({
           src: normalizePath(resolve('../../docs/import-spec.html')),
           dest: 'import-spec',
           rename: 'index.html',
+          // (nothing on the released site names the beta one)
+          transform: (html: string) =>
+            released ? html.replace(/<!--beta-->.*<!--\/beta-->/s, '') : html,
         },
       ],
       // Force page to reload if we change any of the above files
