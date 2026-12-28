@@ -387,6 +387,17 @@ describe('an error', () => {
     expect(last().visit.runs).toEqual({ kqm: { started: 1 } })
   })
 
+  it('is no death in the first seconds, when a reload can say nothing either', async () => {
+    load()
+    countPage('home')
+    await pass(2000)
+    die()
+    load('reload')
+    await pass(2000)
+    hide()
+    expect(posts.some(({ problems }) => problems)).toBe(false)
+  })
+
   it('is no death when the computer was off for long', async () => {
     load()
     await pass(7000)

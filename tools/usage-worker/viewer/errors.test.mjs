@@ -138,6 +138,19 @@ describe('leaves out', () => {
   })
 })
 
+it('is of the version it came in, not of the one its visit went on to', () => {
+  const usage = {
+    problems: textsOf(text('p', { version: '1.99.0' })),
+    visits: [visit('a', { version: '1.100.0' })],
+    cases: [found('p', 'a')],
+  }
+  const [{ key, versions, cases }] = listed(usage)
+  expect(versions).toEqual(['1.99.0'])
+  expect(cases[0].version).toBe('1.99.0')
+  const marks = { [key]: { status: 'done', version: '1.99.0' } }
+  expect(listed(usage, { marks })[0].status).toBe('done')
+})
+
 describe('what was done about it', () => {
   const usage = (version) => ({
     problems: textsOf(text('p', { version })),

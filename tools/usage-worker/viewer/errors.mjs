@@ -56,7 +56,12 @@ export function errorList(
   const groups = Map.groupBy(its, (x) => read.get(x.problem).key)
   return [...groups].map(([key, rows]) => {
     const all = rows
-      .map((row) => ({ ...visitOf.get(row.visit), ...row }))
+      .map((row) => ({
+        ...visitOf.get(row.visit),
+        ...row,
+        // (a visit goes on in the next version when its page updates)
+        version: problems[row.problem].version,
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
     const versions = [...new Set(all.map((x) => x.version))].sort(
       compareVersions

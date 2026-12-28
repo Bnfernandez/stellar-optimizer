@@ -287,13 +287,14 @@ function resume() {
   toldSeconds = kept.visit.seconds
   lastTold = now
   show()
-  if (!kept.isShown || now - kept.at > DIED_WITHIN) return
+  // (none in a page's first seconds, `page` not kept yet: some browsers reload it then without a word)
+  if (!kept.isShown || !kept.page || now - kept.at > DIED_WITHIN) return
   countProblem(
     {
       kind: 'died',
       message: kept.running.length
         ? `The tab died during ${kept.running.join(' and ')}`
-        : `The tab died with nothing running, on ${kept.page ?? 'no page'}`,
+        : `The tab died with nothing running, on ${kept.page}`,
     },
     kept
   )
