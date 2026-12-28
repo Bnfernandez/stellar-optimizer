@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.2",
+    "date": "2026-12-28",
+    "improved": [
+      "**Rotation length.** With the first rotations of a fight counted, the length and field times shown are now those of the rotation you repeat, in share pictures too. The shorter first rotation no longer pulls them down: its length is shown beside it. DPS stays the same."
+    ]
+  },
+  {
     "version": "2.0.1",
     "date": "2026-12-28"
   },

@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.2) (2026-12-28)
+
+### Improved
+
+- **Rotation length.** With the first rotations of a fight counted, the length and field times shown are now those of the rotation you repeat, in share pictures too. The shorter first rotation no longer pulls them down: its length is shown beside it. DPS stays the same.
+
 ## [v2.0.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.0) (2026-12-28)
 
 _The biggest update yet: the best rotations found for you, stronger teams in less time, every page rebuilt, and the whole site in 14 languages._
