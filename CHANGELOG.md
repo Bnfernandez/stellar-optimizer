@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.131.4](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.4) (2026-12-28)
+
+### Fixed
+
+- Team optimize: a run started right after the rotation changed always keeps to the automatic Energy Recharge minimums.
+
 ## [v1.131.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.2) (2026-12-28)
 
 ### Improved
