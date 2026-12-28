@@ -4,6 +4,18 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.127.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.127.0) (2026-12-28)
+
+### Improved
+
+- Team optimize finds better teams. It now chooses everyone's weapons, artifact sets and artifacts together, so a weapon or artifact that several characters want goes to whoever the team gains most with.
+- Team optimize finds a team that meets every minimum in more cases where it said there was none.
+- Team optimize is faster: a typical run that also chooses weapons takes about 40% less time.
+
+### Fixed
+
+- How good a character's artifacts are always counts for the team's damage now, not for the character's own optimization target. The rating was missing for some characters.
+
 ## [v1.126.2](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.126.2) (2026-12-27)
 
 ### Fixed
