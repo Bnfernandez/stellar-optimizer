@@ -30,7 +30,9 @@ export type {
 } from './fightApplications'
 export {
   applicationsOf,
+  cycleOf,
   PARTY_HEALERS,
+  partyShield,
   playedHits,
   stellarAttack,
   wardTimeOf,

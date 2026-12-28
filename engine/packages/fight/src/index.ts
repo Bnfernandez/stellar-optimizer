@@ -1,4 +1,5 @@
 export { DRIFTING_SNOW_BOSS } from './bosses/driftingSnow'
+export { IMMORTAL_CONSTRUCT } from './bosses/immortalConstruct'
 export { MOONGECKO, MOONGECKO_BOSS } from './bosses/moongecko'
 export { FIGHT_LIMIT, resMultiplier } from './fightModel'
 export type {
@@ -8,7 +9,9 @@ export type {
   FightEstimate,
   FightEvent,
   FightNote,
+  FightPart,
   FightSegment,
+  FightShield,
   FightTeam,
 } from './fightTypes'
 export type {

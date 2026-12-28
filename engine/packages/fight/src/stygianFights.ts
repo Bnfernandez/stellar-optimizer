@@ -1,6 +1,7 @@
 import type { Team } from '@genshin-optimizer/gi/db'
 import { DRIFTING_SNOW_BOSS, driftingSnow } from './bosses/driftingSnow'
 import { emperor } from './bosses/emperor'
+import { immortalConstruct } from './bosses/immortalConstruct'
 import { LION_BOSS, lion } from './bosses/lion'
 import { LYSIS_BOSS, lysis } from './bosses/lysis'
 import {
@@ -9,6 +10,7 @@ import {
   moongecko,
 } from './bosses/moongecko'
 import { OVERSEER_BOSS, overseer } from './bosses/overseer'
+import { primoGeovishap } from './bosses/primoGeovishap'
 import { SCULPTOR_BOSS, sculptor } from './bosses/sculptor'
 import { SHELLSPINNER_BOSS, shellspinner } from './bosses/shellspinner'
 import { wavebinder } from './bosses/wavebinder'
@@ -46,6 +48,8 @@ const models: Partial<
   [LION_BOSS]: lion,
   [LYSIS_BOSS]: lysis,
   [SHELLSPINNER_BOSS]: shellspinner,
+  1015061: primoGeovishap,
+  1015062: immortalConstruct,
 }
 
 /** The fight at a difficulty: its mechanics where they are known, else HP ÷ DPS at `phase` */

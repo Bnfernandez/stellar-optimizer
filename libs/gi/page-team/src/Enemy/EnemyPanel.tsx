@@ -25,6 +25,7 @@ import {
 import { ElementIcon } from '@genshin-optimizer/gi/svgicons'
 import { giTokens } from '@genshin-optimizer/gi/theme'
 import {
+  betaFightText,
   StygianResSummary,
   stygianBossName,
   stygianBossTitle,
@@ -598,6 +599,7 @@ function StygianCatalogue({ teamId, team }: { teamId: string; team: Team }) {
           'enemy.mechanicsScope',
           'Time to defeat: the mechanics of Wavebinder, the Moongecko, the Domovoy Sculptor, the Guardian Blade, the Winged Lion, the Chimeric Shellspinner and both Secret Source Automatons are modelled, the Emperor’s horns in part; other bosses are their HP ÷ the team’s DPS.'
         )}
+        {betaFightText && ` ${betaFightText.scope(t)}`}
       </Typography>
       {/* the boss set: its details */}
       {applied && (
