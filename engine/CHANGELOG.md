@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-28 22:50 +05:30 · pending · model/db: an artifact whose slot is changed while a character wears it moves to that slot, and what was worn there comes off; it stayed in the old one as well, so two flowers counted at once. A saved build no longer gives an artifact in a slot it isn't for (`getLoadoutArtifacts`). ArtifactDataManager.test.ts
 - 2026-12-28 21:10 +05:30 · 82603b7b · team, optimizers/team, optimizers/kqm, optimizers/rotation, model/db: rotations counted from a fight's start say their pace (`rotationPace`: the first's length, that of the ones after it, and those ones' field times and waits) beside the average, which the DPS, the ER calculator and the searches keep; `writtenWaits` counts the ones after the first; `InvestResult` moved to investmentResult.ts
 - 2026-12-28 18:20 +05:30 · 4b7b52f9 · calc/wr, optimizers/character: generated code writes a long sum or product in pieces of 200 (`MAX_OPERANDS`), from the left, so with the same value bit for bit: Safari can't compile one of thousands in a worker ("Out of memory")
 - 2026-12-28 17:29 +05:30 · 11b918ce · optimizers/team: the ranked builds of a team include a teammate taking the weapon or set a member gives up for another one, and combined changes are worth what picking them by hand gives.
