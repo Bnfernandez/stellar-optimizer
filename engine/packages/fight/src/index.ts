@@ -34,6 +34,7 @@ export {
 } from './stygianBosses'
 export type { FightEnemy } from './stygianFights'
 export {
+  atMainPhase,
   enemyFight,
   enemyHpOf,
   fightBuffShare,

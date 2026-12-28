@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-28 10:38 +05:30 · pending · fight: `atMainPhase` puts a modelled boss set at another of its phases at its main one, its level and DEF kept: its fight goes through every phase, so the DPS is at one RES only
 - 2026-12-28 10:02 +05:30 · pending · fight: the 7.4 beta's Stygian season with its two new bosses' fights: the Primo Geovishap (its Geovishap, Grand Accord, Showers into a shield) and the Immortal Construct (restoring layers, heals, finishers); `playedCycles` reads the first rotation as played, then the looped one, and `FightSettings` takes `summonDefeated`, `blastShield` and `hitsTaken`
 - 2026-12-28 10:02 +05:30 · pending · team: a played rotation says when a member is behind a shield (any, Geo or Electro) and when Enlightened members' hits land with Grand Accord (`FightCycle.shields`, `accordHits`), for the first rotation too (`firstCycle`); `partyShield` tells the best shield a team's kits give
 - 2026-12-28 10:02 +05:30 · pending · sim: a shield mark says the element it absorbed (Lan Yan's, Crystallize shards)

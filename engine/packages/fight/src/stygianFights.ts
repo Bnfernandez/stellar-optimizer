@@ -26,7 +26,11 @@ import type {
   StygianDifficultyKey,
   StygianPhaseKey,
 } from './stygianBosses'
-import { appliedStygianPreset } from './stygianBosses'
+import {
+  appliedStygianPreset,
+  stygianEnemy,
+  stygianPresetKey,
+} from './stygianBosses'
 
 const models: Partial<
   Record<
@@ -69,6 +73,26 @@ export function stygianFight(
 
 /** Whether a boss's fight has its mechanics modelled */
 export const stygianFightModelled = (bossId: number) => !!models[bossId]
+
+/**
+ * A modelled boss set at another of its phases, at its main one instead: its fight goes through all
+ * of them, so the team's DPS is at the RES most of its HP is taken at. Undefined: as it should be
+ */
+export function atMainPhase(
+  enemy: Pick<Team, 'enemyOverride' | 'enemyPreset'>
+): Required<Pick<Team, 'enemyOverride' | 'enemyPreset'>> | undefined {
+  const preset = appliedStygianPreset(enemy)
+  if (!preset || !stygianFightModelled(preset.boss.id)) return undefined
+  const { id, main } = preset.boss
+  if (preset.phase.key === main) return undefined
+  return {
+    enemyOverride: {
+      ...enemy.enemyOverride,
+      ...stygianEnemy(id, main, enemy.enemyOverride.enemyLevel ?? 100),
+    },
+    enemyPreset: stygianPresetKey(id, main),
+  }
+}
 
 /** The team's DPS against the enemy as set: all its elements' */
 export const teamDps = (team: FightTeam) =>
