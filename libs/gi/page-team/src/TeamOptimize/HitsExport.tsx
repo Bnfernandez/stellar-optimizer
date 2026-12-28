@@ -281,7 +281,12 @@ export function HitsExportButton({
   const [teamOpt] = useTeamOpt(teamId)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [hinted, setHinted] = useState(false)
+  const [outcome, setOutcome] = useState<string>()
+  const tell = (text: string) => {
+    setOutcome(text)
+    setTimeout(() => setOutcome(undefined), 2500)
+  }
   const name = (ck: CharacterKey) =>
     t(`charNames_gen:${charKeyToLocGenderedCharKey(ck, gender)}`, ck)
   const label = t('teamOpt.hitsExport.button', 'Download every hit')
@@ -507,13 +512,11 @@ export function HitsExportButton({
       <Tooltip
         arrow
         title={
-          busy
-            ? t('teamOpt.hitsExport.busy', 'Preparing…')
-            : copied
-              ? t('teamOpt.hitsExport.copied', 'Copied')
-              : label
+          busy ? t('teamOpt.hitsExport.busy', 'Preparing…') : (outcome ?? label)
         }
-        open={copied || undefined}
+        open={hinted || !!outcome}
+        onOpen={() => setHinted(true)}
+        onClose={() => setHinted(false)}
       >
         <span>
           <ButtonBase
@@ -594,12 +597,25 @@ export function HitsExportButton({
         </MenuItem>
         <MenuItem
           onClick={() =>
-            run(async ({ rows, about }) => {
-              await navigator.clipboard.writeText(
-                hitsMarkdown(about, rows, playRotations(sim, countedFrom))
+            run(async ({ rows, about, file }) => {
+              const text = hitsMarkdown(
+                about,
+                rows,
+                playRotations(sim, countedFrom)
               )
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
+              try {
+                await navigator.clipboard.writeText(text)
+                tell(t('teamOpt.hitsExport.copied', 'Copied'))
+              } catch {
+                // (another window was opened while it was prepared, say)
+                save(`${file}.md`, 'text/markdown;charset=utf-8', text)
+                tell(
+                  t(
+                    'teamSettings.exportCopyFailed',
+                    'Could not copy to the clipboard: saved as a file instead'
+                  )
+                )
+              }
             })
           }
         >
