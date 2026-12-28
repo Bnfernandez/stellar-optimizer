@@ -1,6 +1,7 @@
 import { notEmpty } from '@genshin-optimizer/common/util'
 import type {
   BonusStats,
+  PlayedPace,
   RunAttackState,
   TeamOptMember,
 } from '@genshin-optimizer/engine/team'
@@ -101,6 +102,7 @@ export interface OptimizeTeamRequest {
     | {
         attacks: TeamOpt['attacks']
         rotationTime?: number
+        pace?: PlayedPace
         fieldTime?: Partial<Record<CharacterKey, number>>
         /** The plays with random hits it is the average of */
         samples?: number
@@ -589,6 +591,7 @@ export async function optimizeTeam({
     ...(played && {
       attacks: played.attacks,
       rotationTime: played.rotationTime,
+      ...(played.pace && { pace: played.pace }),
       ...(played.fieldTime && { fieldTime: played.fieldTime }),
     }),
     energy,

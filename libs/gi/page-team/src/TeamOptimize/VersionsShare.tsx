@@ -27,6 +27,7 @@ import { cardRotations } from './cardTurns'
 import { formatRateFull } from './format'
 import { betaOf, shareStamp } from './KqmShareMenu'
 import { kqmRunNotes } from './kqmRunNotes'
+import { shownLength } from './rotationLength'
 import {
   kqmRotationId,
   savedTimingOf,
@@ -121,7 +122,10 @@ function useSheet(rows: readonly VersionRow[], rootId: string) {
         }),
         dps: formatRateFull(summary.total, time),
         value: summary.total / (time || 1),
-        seconds: time !== undefined ? `${time.toFixed(1)} s` : undefined,
+        seconds:
+          time !== undefined
+            ? `${shownLength(time, summary.pace).toFixed(1)} s`
+            : undefined,
         rotations: cardRotations(
           shownRotation(
             database.teams.get(row.id)?.rotationDocuments?.kqm,

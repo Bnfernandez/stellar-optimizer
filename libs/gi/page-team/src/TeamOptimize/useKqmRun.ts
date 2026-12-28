@@ -40,6 +40,7 @@ import { useTranslation } from 'react-i18next'
 import { kqmEnemyTeam } from '../Enemy/enemyScope'
 import { kqmExactDps } from './kqmDps'
 import { familyTiming, kqmSharedKey } from './kqmVersions'
+import { shownField } from './rotationLength'
 import { kqmRotationReplay, kqmRotationReplayOptions } from './rotationReplay'
 import { attacksPrint, NO_TIMING, runPlayedRotationKey } from './rotationStore'
 import type { RunFailure } from './runFailure'
@@ -319,6 +320,8 @@ function runSummary(
 ): TeamKqmRunSummary {
   const { after, builds } = run.result
   const time = run.runTeamOpt.rotationTime
+  const field = shownField(run.result.played)
+  const pace = run.result.played?.pace
   const calculator = run.teamOpt.kqm?.energyCalculator
   return {
     savedAt,
@@ -337,9 +340,9 @@ function runSummary(
     // (each member's field time as the rotation played: the run's own, else the ER calculator's)
     ...(time !== undefined
       ? {
-          field: run.result.played?.fieldTime
+          field: field
             ? Object.fromEntries(
-                Object.entries(run.result.played.fieldTime).flatMap(([k, v]) =>
+                Object.entries(field).flatMap(([k, v]) =>
                   typeof v === 'number' && Number.isFinite(v) ? [[k, v]] : []
                 )
               )
@@ -351,6 +354,7 @@ function runSummary(
                 )
               ),
           rotationTime: time,
+          ...(pace && { pace: { first: pace.first, loop: pace.loop } }),
         }
       : {}),
     gear: Object.fromEntries(
@@ -557,7 +561,8 @@ function doneRun({
       : teamOpt,
     rotation: played ? 'played' : 'entered',
     rotationKey: played ? start.rotation : undefined,
-    stalls: played?.stalls,
+    stalls:
+      played?.pace?.waits.filter((w) => w.seconds >= 0.3) ?? played?.stalls,
     setupKey: start.setupKey,
   }
 }

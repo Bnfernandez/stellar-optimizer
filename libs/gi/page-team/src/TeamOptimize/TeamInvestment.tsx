@@ -138,6 +138,7 @@ import { betaOf, InvestmentPicture, shareStamp } from './KqmShareMenu'
 import { kqmStandardText } from './KqmStandard'
 import { MemberAvatar } from './MemberAvatar'
 import { DialogHead, floatSx, OptionTile, TileNote } from './OptionTile'
+import { shownLength, usePacedPlay } from './rotationLength'
 import {
   kqmRunRotation,
   teamRunRotation,
@@ -303,6 +304,11 @@ export const TeamInvestment = section(function TeamInvestment({
       ? (kqmResult?.played?.rotationTime ?? rotationTime)
       : (invResult?.rotationTime ?? rotationTime)
 
+  const { pace: basePace } = usePacedPlay(
+    mode === 'kqm' ? kqmResult?.played : invResult
+  )
+  const baseLength = shownLength(baseSeconds, basePace)
+
   const basePoint = useMemo((): ConsPoint => {
     const unmetMembers = keys.filter((k) => {
       const er = kqmResult?.energyRecharge[k]
@@ -317,9 +323,10 @@ export const TeamInvestment = section(function TeamInvestment({
       ...(unmetMembers.length && { unmetMembers }),
       members: result.after.members,
       seconds: baseSeconds,
+      pace: basePace,
       builds: kqmResult?.builds ?? {},
     }
-  }, [result, baseSeconds, kqmResult, keys])
+  }, [result, baseSeconds, basePace, kqmResult, keys])
   const baseDps = dpsOf(basePoint)
 
   /** The 5★ each member's refinements are pulled on (Options): undefined its signature, null none */
@@ -3007,10 +3014,11 @@ export const TeamInvestment = section(function TeamInvestment({
                           Math.min(100, (path.gainPct / bestGain) * 100)
                         )
                       : 0
+                  const length = shownLength(path.seconds, path.pace)
                   const timeDiff =
-                    path.seconds &&
-                    baseSeconds &&
-                    Math.abs(path.seconds - baseSeconds) >= 0.15
+                    length &&
+                    baseLength &&
+                    Math.abs(length - baseLength) >= 0.15
                   return (
                     <Box
                       key={investmentStateKey(path)}
@@ -3169,9 +3177,7 @@ export const TeamInvestment = section(function TeamInvestment({
                                     )}
                                     <span>
                                       {path.rotationLabel}
-                                      {path.seconds
-                                        ? ` · ${path.seconds.toFixed(1)}s`
-                                        : ''}
+                                      {length ? ` · ${length.toFixed(1)}s` : ''}
                                     </span>
                                   </ButtonBase>
                                 </Tooltip>
@@ -3226,8 +3232,8 @@ export const TeamInvestment = section(function TeamInvestment({
                                     color: 'text.secondary',
                                   }}
                                 >
-                                  {baseSeconds?.toFixed(1)}s →{' '}
-                                  {path.seconds?.toFixed(1)}s
+                                  {baseLength?.toFixed(1)}s →{' '}
+                                  {length?.toFixed(1)}s
                                 </Typography>
                               )}
                               {path.unmet && (

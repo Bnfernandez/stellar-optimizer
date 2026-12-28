@@ -136,6 +136,8 @@ export function sessionOf(
       after: shownIn(s, ev),
       ...(replay && {
         rotationTime: replay.rotationTime,
+        pace: replay.pace,
+        fieldTime: replay.fieldTime,
         ...(replay.attacks !== played?.attacks && {
           attacks: replay.attacks,
         }),
@@ -666,6 +668,8 @@ export function sessionOf(
         ...(played && {
           attacks: played.attacks,
           rotationTime: played.rotationTime,
+          pace: played.pace,
+          fieldTime: played.fieldTime,
         }),
         ...(er.length && { teammatesEr: er }),
       }
