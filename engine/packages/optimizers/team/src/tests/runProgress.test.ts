@@ -7,6 +7,7 @@ import {
 } from '../runProgress'
 import { initStatus } from '../runSolver'
 import type { TeamOptEvaluation, TeamOptStep, TeamOptTurn } from '../solveTypes'
+import { createTogetherProgress } from '../togetherProgress'
 
 const members: CharacterKey[] = ['HuTao', 'Yelan', 'Xingqiu', 'Zhongli']
 
@@ -47,16 +48,26 @@ const stagesOf = (steps: TeamOptStep[]) => [
 
 describe('a run’s progress', () => {
   it('goes through its stages in order, never back, however many looks it takes', () => {
-    const together = { together: true }
+    const progress = createTogetherProgress(members.length)
+    progress.next('setup', 0)
+    const look = (n: number) =>
+      round(n).map((t, m) => {
+        progress.next('options', n > 1 ? undefined : m)
+        return { ...t, together: progress.now() }
+      })
+    const combination = (n: number, m: number) => {
+      progress.next('combination')
+      return turn(n, m, { together: progress.now(), exchange: true })
+    }
     const steps = follow([
-      ...round(1, together),
-      ...round(2, together),
-      ...round(3, together),
-      turn(3, 1, { ...together, exchange: true }),
-      turn(3, 0, { ...together, exchange: true }),
+      ...look(1),
+      ...look(2),
+      ...look(3),
+      combination(3, 1),
+      combination(3, 0),
       // (a combination that paid: the team is looked at again)
-      ...round(4, together),
-      turn(4, 2, { ...together, exchange: true }),
+      ...look(4),
+      combination(4, 2),
       ...round(1),
       ...round(2),
       ...round(2, { exchange: true }),
@@ -114,7 +125,7 @@ describe('a run’s progress', () => {
 
   it('names the members through with a stage, and forgets none in its later rounds', () => {
     const steps = follow([
-      ...round(1, { together: true }),
+      ...round(1, { together: { progress: 0.1, covers: 0.1 } }),
       ...round(1),
       ...round(2),
     ])
@@ -148,21 +159,24 @@ describe('a run’s progress within its steps', () => {
   const [first, second, third] = follow(round(1))
   const last = follow(round(2, { finalCheck: true }))[3]
 
+  const isRising = (shown: number[]) =>
+    shown.every((x, i) => !i || x > shown[i - 1])
+
   it('moves from the start, its steps sharing what getting ready left of the line', () => {
     for (const [ms, least, most] of [
-      [0, 0, 0],
-      [600, 0.05, 0.1],
-      [60_000, 0.2, 0.25],
+      [600, 0.05, 0.15],
+      [60_000, 0.25, 0.5],
     ]) {
       const live = createLiveProgress(0)
       const ready = [0, ms / 2, ms].map((now) => live(at(undefined), now))
-      expect(ready).toEqual([...ready].sort((a, b) => a - b))
       expect(ready[0]).toBe(0)
-      expect(ready[2]).toBeGreaterThanOrEqual(least)
-      expect(ready[2]).toBeLessThanOrEqual(most)
-      const [found, checked] = [first, last].map((step) => live(at(step), ms))
-      expect(found).toBeCloseTo(ready[2], 9)
-      expect(checked).toBeCloseTo(found + last.progress * (1 - found), 9)
+      expect(isRising(ready)).toBe(true)
+      expect(ready[2]).toBeGreaterThan(least)
+      expect(ready[2]).toBeLessThan(most)
+      // (a step further on: there within a moment, not at once)
+      const [soon, then] = [50, 500].map((more) => live(at(last), ms + more))
+      expect(soon).toBeLessThan(0.75)
+      expect(then).toBeGreaterThan(0.85)
     }
   })
 
@@ -178,24 +192,44 @@ describe('a run’s progress within its steps', () => {
       live(at(first, 50), 60_000),
       live(at(first, 100), 80_000),
     ]
-    expect(shown).toEqual([...shown].sort((a, b) => a - b))
-    expect(shown[2] - shown[1]).toBeCloseTo(first.covers * 0.8 * 0.4, 3)
-    expect(shown[6]).toBeGreaterThan(shown[3])
-    expect(shown[6]).toBeLessThan(first.covers)
+    expect(isRising(shown)).toBe(true)
+    expect(shown[3]).toBeGreaterThan(first.covers * 0.8)
   })
 
-  it('creeps on through a step that counts nothing, and never goes back', () => {
+  it('is where the run is a moment after each step starts, past it or not', () => {
     const live = createLiveProgress(0)
     const shown: number[] = []
     for (const [i, step] of [first, second, third].entries())
-      for (const ms of [0, 100, 300, 5_000])
-        shown.push(live(at(step), 1_000 + i * 5_000 + ms))
-    expect(shown).toEqual([...shown].sort((a, b) => a - b))
-    for (const [i, step] of [first, second, third].entries()) {
-      expect(shown[i * 4]).toBeCloseTo(step.progress, 9)
-      expect(shown[i * 4 + 1]).toBeGreaterThan(shown[i * 4])
-      expect(shown[i * 4 + 3]).toBeLessThan(step.progress + step.covers)
-    }
+      for (const ms of [0, 100, 600, 1_000])
+        shown.push(live(at(step), 1_000 + i * 1_000 + ms))
+    expect(isRising(shown.filter((x, i) => !i || x !== shown[i - 1]))).toBe(
+      true
+    )
+    for (const [i, step] of [first, second, third].entries())
+      expect(shown[i * 4 + 2]).toBeGreaterThan(step.progress - 0.005)
+  })
+
+  it('never stands still in a step that takes far longer than it is taken for', () => {
+    const live = createLiveProgress(0)
+    const step = { ...second, progress: 0.7, covers: 0.004 }
+    live(at(first), 500)
+    const shown = Array.from({ length: 300 }, (_, i) =>
+      live(at(step), 1_000 + i * 100)
+    )
+    expect(isRising(shown)).toBe(true)
+    // (ever slower: 30 seconds in a step of a second's run leave some of the line)
+    const gains = [10, 100, 290].map((i) => shown[i] - shown[i - 9])
+    expect(gains).toEqual([...gains].sort((a, b) => b - a))
+    expect(shown[299]).toBeLessThan(0.95)
+  })
+
+  it('goes on from where it was after a while without a reading, never to the end', () => {
+    const live = createLiveProgress(0)
+    live(at(third), 2_000)
+    const back = live(at(third), 600_000)
+    expect(back).toBeGreaterThan(third.progress)
+    expect(back).toBeLessThan(0.9)
+    expect(live(at(third), 600_000)).toBe(back)
   })
 })
 

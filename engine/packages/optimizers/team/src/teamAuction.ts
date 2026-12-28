@@ -7,7 +7,7 @@ import { createPieceRanks } from './pieceRanks'
 import { openIn } from './playLeans'
 import type { OnTurn } from './runProgress'
 import type { OptimizeTeamRequest } from './solve'
-import type { TeamOptEvaluation } from './solveTypes'
+import type { TeamOptEvaluation, TeamOptTurn } from './solveTypes'
 import { TeamOptCancelled } from './solveTypes'
 import { createCombos } from './teamCombos'
 import { settleOffers } from './teamDeals'
@@ -25,6 +25,8 @@ import { createStands, MISS_PRICE } from './teamStand'
 import type { TeamState } from './teamState'
 import { bySlotOf, copyState } from './teamState'
 import { createTeamWeapons } from './teamWeapons'
+import type { TogetherStep } from './togetherProgress'
+import { createTogetherProgress } from './togetherProgress'
 import { createWearers } from './wearers'
 import type { FoundTeam } from './wholeTeam'
 import { createWholeTeam } from './wholeTeam'
@@ -44,6 +46,11 @@ const COMBO_ROUNDS = 2
 const COMBO_CHOICES = 4
 /** Teams replayed with their own builds each time, when those change the play */
 const REPLAYED = 8
+/** What a play of a setup, and a round of going on, is taken for of what is left of its step */
+const PLAY_PART = 1 / 8
+const ROUND_PART = 0.3
+/** How often a step says how far it is (ms) */
+const TOLD_MS = 50
 
 /** How good a team is to go on from: its log damage, less what it misses of its requirements */
 const meritOf = ({ miss, value }: FoundTeam) =>
@@ -90,19 +97,37 @@ export function createTeamAuction(
     setup
   /** Times the team was looked at */
   let looked = 0
-  const pause = async (m?: number, isExchange = false) => {
-    if (isCancelled()) throw new TeamOptCancelled()
-    if (m === undefined) return yieldBetweenSteps()
-    // (the caller may let the page show the step before the work starts)
-    await onStep?.({
-      round: looked,
+  const progress = createTogetherProgress(order.length)
+  let turn: Partial<TeamOptTurn> & { m: number } = { m: 0 }
+  let toldAt = 0
+  const tell = () => {
+    toldAt = performance.now()
+    const { m, ...rest } = turn
+    return onStep?.({
+      round: Math.max(1, looked),
       maxRounds: LOOKS,
       step: m + 1,
       steps: order.length,
       characterKey: order[m].characterKey,
-      together: true,
-      ...(isExchange && { exchange: true }),
+      together: progress.now(),
+      ...rest,
     })
+  }
+  /** `part` of what was left of the step is through */
+  const tellPart = (part: number, more?: Partial<TeamOptTurn>) => {
+    progress.go(part)
+    turn = { ...turn, ...more }
+    if (performance.now() - toldAt >= TOLD_MS) void tell()
+  }
+  /** A new step: `m`'s turn (none: whose it was); `nth`: its place among the first ones */
+  const pause = async (step: TogetherStep, m = turn.m, nth?: number) => {
+    if (isCancelled()) throw new TeamOptCancelled()
+    progress.next(step, nth)
+    const isExchange =
+      step === 'combination' || (step !== 'options' && turn.exchange)
+    turn = { m, ...(isExchange && { exchange: true }) }
+    // (the caller may let the page show the step before the work starts)
+    await tell()
     if (isCancelled()) throw new TeamOptCancelled()
     await yieldBetweenSteps()
   }
@@ -125,8 +150,14 @@ export function createTeamAuction(
 
   /** Looks for better teams from `s`, the rotation played as with it, and replays the likeliest */
   const lookFrom = async (s: TeamState) => {
+    const isFirst = !looked
+    // (the first setup may find that the team has no such formula: told once it is under way)
+    if (isFirst) progress.next('setup', 0)
+    else await pause('setup')
     const weapons = createTeamWeapons(setup, s, { database, teamOpt })
-    const whole = createWholeTeam(setup, s, teamOpt, weapons)
+    const whole = createWholeTeam(setup, s, teamOpt, weapons, () =>
+      tellPart(PLAY_PART)
+    )
     if (!whole) return
     const {
       amountsOf,
@@ -242,7 +273,9 @@ export function createTeamAuction(
         const name = nameOf(now)
         if (seen.has(name)) return
         seen.add(name)
-        await pause()
+        if (isCancelled()) throw new TeamOptCancelled()
+        tellPart(ROUND_PART, { weapon: undefined })
+        await yieldBetweenSteps()
         const stand = createStand(now)
         const next = settle(
           stand,
@@ -267,7 +300,7 @@ export function createTeamAuction(
       for (let tries = 0; tries < COMBOS; tries++) {
         const combo = combos.next()
         if (!combo || combo.expected < stand.damage * (1 - WITHIN)) break
-        await pause(combo.changes[0].m, true)
+        await pause('combination', combo.changes[0].m)
         const changed = own.map((_, m) => {
           const mine = combo.changes.filter((change) => change.m === m)
           return {
@@ -309,8 +342,15 @@ export function createTeamAuction(
       const stand = createStand(from)
       const options: Options[] = []
       for (const m of own.keys()) {
-        await pause(m)
-        options.push(optionsOf(stand, m))
+        await pause('options', m, isFirst && !look ? m : undefined)
+        options.push(
+          optionsOf(stand, m, (weapon, weapons) =>
+            tellPart(weapon > 1 ? 1 / (weapons - weapon + 2) : 0, {
+              weapon,
+              weapons,
+            })
+          )
+        )
       }
       last = { stand, options }
       let next: FoundTeam | undefined
@@ -387,7 +427,7 @@ export function createTeamAuction(
       )
         break
       const [{ place, team }] = left.splice(told.indexOf(most), 1)
-      if (i) await pause()
+      await pause('replay')
       const state = stateOf(team)
       const replayed = state && replay(state)
       if (replayed) hopes.learn(place, Math.log(replayed.total / team.value))

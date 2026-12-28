@@ -2,8 +2,9 @@
 
 import { notEmpty } from '@genshin-optimizer/common/util'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearTeamOptSolveMemo } from '../solveMemo'
+import type { TeamOptTurn } from '../solveTypes'
 import { TeamOptCancelled } from '../solveTypes'
 import { createTeamAuction } from '../teamAuction'
 import { copyState } from '../teamState'
@@ -23,6 +24,7 @@ const auctionOf = (
 const weapons = ['StaffOfHoma', 'TheWidsith'] as const
 
 beforeEach(() => clearTeamOptSolveMemo())
+afterEach(() => vi.restoreAllMocks())
 
 describe('the team found by giving out everything at once', () => {
   const cases: [string, SmallTeamOptions][] = [
@@ -125,6 +127,37 @@ describe('the team found by giving out everything at once', () => {
     expect(small.setup.settledIn(found!)!.total).toBeGreaterThanOrEqual(
       Math.max(...totals) * (1 - 1e-9)
     )
+  })
+
+  it('says how far it is at every member, weapon and combination', async () => {
+    // (a reading apart: each part of a step is told)
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
+    const small = smallTeam(2, { weapons })
+    const steps: TeamOptTurn[] = []
+    await auctionOf(small, { onStep: (turn) => void steps.push(turn) })(
+      copyState(small.setup.state)
+    )
+    const together = steps.map((s) => s.together!)
+    for (const [i, { progress, covers }] of together.entries()) {
+      expect(covers).toBeGreaterThan(0)
+      expect(progress).toBeGreaterThanOrEqual(i ? together[i - 1].progress : 0)
+    }
+    expect(together.at(-1)!.progress).toBeLessThan(1)
+    const first = steps.filter((s) => s.round === 1 && !s.exchange)
+    expect([...new Set(first.map((s) => s.characterKey))]).toEqual(
+      small.setup.order.map((m) => m.characterKey)
+    )
+    const tried = first.filter(
+      (s) => s.weapon && s.characterKey === small.setup.order[0].characterKey
+    )
+    expect(tried.map((s) => s.weapon)).toEqual(
+      Array.from({ length: tried[0].weapons! }, (_, i) => i + 1)
+    )
+    expect(new Set(tried.map((s) => s.together!.progress)).size).toBe(
+      tried.length
+    )
+    expect(steps.some((s) => s.exchange)).toBe(true)
   })
 
   it('stops when the run is cancelled', async () => {

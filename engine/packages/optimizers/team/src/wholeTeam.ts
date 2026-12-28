@@ -91,7 +91,9 @@ export function createWholeTeam(
   }: TeamSetup,
   s: TeamState,
   teamOpt: TeamOpt,
-  weapons: TeamWeapons
+  weapons: TeamWeapons,
+  /** Called before each play of the team with more or less of a stat */
+  onPlay?: () => void
 ) {
   /** Where each stat of a member (`member|stat`) and each weapon's variable is */
   const columns = new Map<string, number>()
@@ -336,6 +338,7 @@ export function createWholeTeam(
     const samples =
       samplesIn(weaponsNow, context) > SAMPLES ? SAMPLES : undefined
     const damageWith = (more?: TeamGearContext['more']) => {
+      onPlay?.()
       const whole = formulasPlayed(
         playedWith(weaponsNow, { ...context, more, samples }),
         weaponsNow

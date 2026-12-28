@@ -7,7 +7,10 @@ export type OnTurn = ((turn: TeamOptTurn) => void | Promise<void>) | undefined
 
 const STAGES: readonly TeamOptStage[] = ['find', 'improve', 'swap', 'check']
 /** Where each stage starts among a run's steps, then the end: as runs spend their time */
-const STARTS = [0, 0.36, 0.47, 0.84, 0.98]
+const STARTS = [0, 0.36, 0.47, 0.8, 0.98]
+const CHECK_START = STARTS[STAGES.indexOf('check')]
+/** What each turn takes of what is left while builds found together are checked */
+const CHECK_TURN = 0.08
 /** The part of a turn spent before the first of several weapons is searched (their formulas) */
 const SETUP = 0.5
 
@@ -57,19 +60,26 @@ export function createRunProgress() {
         if (member && !done.includes(member)) done = [...done, member]
       }
       const left = STARTS[at + 1] - from
-      share = at ? left / (steps + 1) : left / Math.max(1, steps - done.length)
+      share = isChecking
+        ? left * CHECK_TURN
+        : left / (at ? steps + 1 : Math.max(1, steps - done.length))
       stage = at
       last = key
       member = characterKey
     }
-    return {
-      stage: STAGES[at],
-      progress:
-        from +
-        share * (weapon ? SETUP + ((1 - SETUP) * (weapon - 1)) / weapons : 0),
-      covers: share * (weapon ? (1 - SETUP) / weapons : SETUP),
-      done,
-    }
+    const { covers, progress } = turn.together
+      ? {
+          progress: CHECK_START * turn.together.progress,
+          covers: CHECK_START * turn.together.covers,
+        }
+      : {
+          progress:
+            from +
+            share *
+              (weapon ? SETUP + ((1 - SETUP) * (weapon - 1)) / weapons : 0),
+          covers: share * (weapon ? (1 - SETUP) / weapons : SETUP),
+        }
+    return { stage: STAGES[at], progress, covers, done }
   }
 }
 
@@ -78,14 +88,37 @@ const START_ROOM = 0.25
 const START_PACE = 1500
 /** What a search, or the time it takes, may fill of the rest of its step (another may follow it) */
 const FILL = 0.8
+/** How soon the line is where the run is (ms) */
+const CATCH_UP = 100
+/** The least a run is taken to be through when its length is told from it */
+const LEAST_THROUGH = 0.05
 
 /**
- * A run's progress from its start at `startTime` on: 0 to 1, never going back. Its steps share what
- * its start left of the line (it fills up to `startRoom`). Within a step it follows the search's
- * share of its combinations; without such a count, the time, at the pace of the run so far.
+ * A run's progress from its start at `startTime` on: 0 to 1, never going back or standing still. Its
+ * steps share what its start left of the line (it fills up to `startRoom`). Within a step it follows
+ * the search's share of its combinations; without such a count, the time, at the pace of the run so
+ * far. Past what a step is taken for, it goes on ever slower.
  */
 export function createLiveProgress(startTime: number, startRoom = START_ROOM) {
+  /** How far the run is, and the line drawn */
+  let through = 0
   let shown = 0
+  let movedAt = startTime
+  const move = (now: number) => {
+    const passed = now - movedAt
+    if (passed <= 0) return shown
+    movedAt = now
+    const behind = Math.max(0, through - shown)
+    const left = 1 - through
+    const length = (now - startTime) / Math.max(LEAST_THROUGH, through)
+    // (past where the run is: slower by the fourth power of what is left over what there should be)
+    const past = left / (1 - Math.max(shown, through))
+    shown =
+      1 -
+      left / Math.cbrt(past ** 3 + (3 * passed) / (length * left)) -
+      behind * Math.exp(-passed / CATCH_UP)
+    return shown
+  }
   let begun = 0
   let last = ''
   let since = startTime
@@ -105,8 +138,9 @@ export function createLiveProgress(startTime: number, startRoom = START_ROOM) {
     now = performance.now()
   ) => {
     if (!step) {
-      shown = begun = startRoom * (1 - Math.exp((startTime - now) / START_PACE))
-      return shown
+      through = begun =
+        startRoom * (1 - Math.exp((startTime - now) / START_PACE))
+      return move(now)
     }
     const progress = begun + step.progress * (1 - begun)
     const covers = step.covers * (1 - begun)
@@ -122,14 +156,14 @@ export function createLiveProgress(startTime: number, startRoom = START_ROOM) {
         pace = Math.max(1, (now - startTime) / Math.max(0.1, progress))
       last = key
       since = now
-      shown = from = Math.max(shown, progress)
+      through = from = Math.max(through, progress)
     }
     searched = part
     const left = Math.max(0, progress + covers - from)
     const filled =
       part ?? 1 - Math.exp((since - now) / Math.max(1, covers * pace))
-    shown = Math.max(shown, from + left * FILL * filled)
-    return shown
+    through = Math.max(through, from + left * FILL * filled)
+    return move(now)
   }
 }
 

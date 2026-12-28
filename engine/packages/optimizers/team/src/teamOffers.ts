@@ -342,8 +342,15 @@ export function createTeamOffers(
     return pairs
   }
 
-  /** What each weapon does with the sets worn, each choice of sets with the weapon held, and both */
-  const optionsOf = (stand: Stand, m: number): Options => {
+  /**
+   * What each weapon does with the sets worn, each choice of sets with the weapon held, and both;
+   * `onWeapon`: called before each weapon, the most of the work (1-based, of how many)
+   */
+  const optionsOf = (
+    stand: Stand,
+    m: number,
+    onWeapon?: (weapon: number, weapons: number) => void
+  ): Options => {
     const worn = { kind: stand.arms.kinds[m], plan: stand.homes[m].plan }
     const at = (choice: Choice) => optionAt(stand, m, choice) ?? []
     const home = optionAt(stand, m, worn)
@@ -380,7 +387,10 @@ export function createTeamOffers(
     const plans = [...singles, ...twoTwos].sort(byWorth)
     const kinds = weapons.choices[m]
       .filter((kind) => kind !== worn.kind)
-      .flatMap((kind) => at({ ...worn, kind }))
+      .flatMap((kind, i, { length }) => {
+        onWeapon?.(i + 1, length)
+        return at({ ...worn, kind })
+      })
       .sort(byWorth)
     const pairs = pairsOf(stand, { worn, home, plans, kinds }).flatMap(at)
     return { worn, home, plans, kinds, pairs }

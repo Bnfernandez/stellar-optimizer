@@ -92,8 +92,11 @@ export interface TeamOptTurn {
    * requirement the weapon gives it
    */
   energyFor?: CharacterKey
-  /** Choosing everyone's gear together (`createTeamAuction`), before each build is checked */
-  together?: boolean
+  /**
+   * Choosing everyone's gear together (`createTeamAuction`), before each build is checked: how far
+   * that is (0 to 1), and what the rest of the step is taken to add
+   */
+  together?: { progress: number; covers: number }
   /** Trying exchanges with the other members (see `optimizeTeam`) */
   exchange?: boolean
   /** Taking the pieces its set rules or minimums need from the other members */
