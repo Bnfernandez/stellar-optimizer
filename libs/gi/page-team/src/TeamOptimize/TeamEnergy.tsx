@@ -159,9 +159,12 @@ function useTeamEnergyAuto(
       clearTimeout(id)
     }
   }, [database, teamId, gender, written, playKey])
-  const ready = !!written && worked?.for === playKey && !!worked.energy
+  const played = !written || worked?.for === playKey
+  const ready = !!written && played && !!worked?.energy
+  // (a run reads the saved minimums: not up to date until this rotation's are saved)
   const updating =
-    teamOpt.energySource !== 'manual' && !!written && worked?.for !== playKey
+    teamOpt.energySource !== 'manual' &&
+    (!played || (ready && teamOpt.energyRotation !== written))
   const energy = ready ? worked?.energy : undefined
   const playedTime = ready ? worked?.rotationTime : undefined
   const sacrificialRotationTime = ready
@@ -287,7 +290,7 @@ function useTeamEnergyAuto(
     if (source === 'manual') return
     // (not before the rotation's energy is worked out: the typed rotation time would be saved, then
     // the played one, on every visit; nor before its Favonius CRIT chances)
-    if (updating || (timeline && !critReady)) return
+    if (!played || (timeline && !critReady)) return
     const newRotation = ready && teamOpt.energyRotation !== written
     if (source !== 'calculator' && !(ready && !source)) return
     const applied = teamOpt.energyCalculator
@@ -313,7 +316,7 @@ function useTeamEnergyAuto(
   }, [
     teamOpt,
     ready,
-    updating,
+    played,
     written,
     automatic,
     setTeamOpt,
