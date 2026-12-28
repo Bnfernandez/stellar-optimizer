@@ -4,6 +4,19 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.129.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.129.0) (2026-12-28)
+
+### Improved
+
+- Search rotations is easier to find: it's next to Write rotation, and first in the rotation window.
+- The rotation window is simpler. Burst scenarios is on the rotation's line in the tab, and Export to gcsim is under Export team.
+- The built-in rotation templates are gone: Search rotations finds rotations for your own team instead.
+
+### Fixed
+
+- Team variants: rotations you change by hand in Combinations are marked as edited.
+- On phones, the buttons in the rotation window are no longer cut off.
+
 ## [v1.128.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.128.0) (2026-12-28)
 
 ### New

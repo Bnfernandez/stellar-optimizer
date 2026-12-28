@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.129.0",
+    "date": "2026-12-28",
+    "improved": [
+      "Search rotations is easier to find: it's next to Write rotation, and first in the rotation window.",
+      "The rotation window is simpler. Burst scenarios is on the rotation's line in the tab, and Export to gcsim is under Export team.",
+      "The built-in rotation templates are gone: Search rotations finds rotations for your own team instead."
+    ],
+    "fixed": [
+      "Team variants: rotations you change by hand in Combinations are marked as edited.",
+      "On phones, the buttons in the rotation window are no longer cut off."
+    ]
+  },
+  {
     "version": "1.128.0",
     "date": "2026-12-28",
     "new": [
