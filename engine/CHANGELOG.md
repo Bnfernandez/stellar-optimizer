@@ -3,7 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
-- 2026-12-28 15:14 +05:30 · pending · optimizers/team: a pick on a result that no build can follow (minimums, allowed sets, an empty slot, the settings) says which on the page, as a run does (`postedFailure`, `failureFrom`); it came as an error like any other. pickClient.test.ts
+- 2026-12-28 15:14 +05:30 · 72c3899c · optimizers/team: a pick on a result that no build can follow (minimums, allowed sets, an empty slot, the settings) says which on the page, as a run does (`postedFailure`, `failureFrom`); it came as an error like any other. pickClient.test.ts
 - 2026-12-28 14:54 +05:30 · 24087bf4 · model/db: a saved team keeps the objects of the parts that didn't change (`TeamDataManager.setCached`), so what shows one part isn't drawn again for another; settings the app saves by itself (`initializeSettings`) no longer compare the team for an edit, and a team's settings are compared by their saved text
 - 2026-12-28 14:54 +05:30 · 24087bf4 · common/util: `keepSame`: new data with the old one's objects wherever they hold the same
 - 2026-12-28 12:45 +05:30 · 8dced987 · common/util, optimizers/character, optimizers/kqm, optimizers/rotation, optimizers/team: an error of a worker keeps its stack on the page (`postedError`, `errorFrom`, `workerFailure`; optimizers/rotation may import common/util for them), and a worker that breaks and is replaced by the page's own work says so in the console, as does a play that fails (`writerPreview`): the site reports both. workerError.test.ts
