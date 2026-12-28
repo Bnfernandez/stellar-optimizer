@@ -54,6 +54,7 @@ export { filterFunction, sortFunction } from './lib/sortFilters'
 export { levenshteinDistance, strPadLeft } from './lib/string'
 export {
   DAY_MS,
+  fileTime,
   HOUR_MS,
   MINUTE_MS,
   msToUnits,

@@ -52,6 +52,7 @@ import {
   unorderedRoster,
 } from './runScope'
 import { createShownStep } from './runSteps'
+import { followTabId, tabId } from './tabId'
 import { kqmRunKey, kqmRunTeamOpt } from './useTeamOpt'
 
 export type KqmRunState =
@@ -255,23 +256,10 @@ function subscribeRun(teamId: string, onChange: () => void) {
 /*
  * A run in progress, saved per team until it ends: one still saved when the page loads again in
  * the same browser tab was lost (a reload, the tab closed or crashed). Another tab's may be going
- * on, so only this tab's (`sessionStorage`) counts.
+ * on, so only this tab's counts.
  */
 const runningKey = (database: ArtCharDatabase, teamId: string) =>
   `kqmRunning:${database.dbIndex}:${teamId}`
-let ownTab: string | undefined
-function tabId() {
-  if (ownTab) return ownTab
-  ownTab = Math.random().toString(36).slice(2)
-  try {
-    const saved = sessionStorage.getItem('kqmTab')
-    if (saved) ownTab = saved
-    else sessionStorage.setItem('kqmTab', ownTab)
-  } catch {
-    // storage unavailable
-  }
-  return ownTab
-}
 function markRunning(
   database: ArtCharDatabase,
   teamId: string,
@@ -294,12 +282,13 @@ export function kqmRunInterrupted(
   database: ArtCharDatabase,
   teamId: string
 ): number | undefined {
-  if (jobs.has(teamRunKey(database, teamId))) return undefined
+  const tab = tabId()
+  if (!tab || jobs.has(teamRunKey(database, teamId))) return undefined
   try {
     const marker = JSON.parse(
       localStorage.getItem(runningKey(database, teamId)) ?? 'null'
     )
-    return marker?.tab === tabId() && typeof marker.startedAt === 'number'
+    return marker?.tab === tab && typeof marker.startedAt === 'number'
       ? marker.startedAt
       : undefined
   } catch {
@@ -478,7 +467,10 @@ function kqmReplayArgs(
   }
 }
 
-/** The team's written rotation as its KQM builds play it; nothing written: undefined */
+/**
+ * The team's written rotation as its KQM builds play it; nothing written: undefined. One that can't
+ * be read throws: a run without it would answer another question.
+ */
 export function kqmWrittenRotation(
   database: ArtCharDatabase,
   gender: GenderKey,
@@ -493,25 +485,20 @@ export function kqmWrittenRotation(
         'text' | 'opener' | 'timing' | 'frameData'
       >
 ) {
-  try {
-    const options = {
-      ...kqmRotationReplayOptions(
-        kqmReplayArgs(
-          database,
-          gender,
-          i18n,
-          teamId,
-          teamOpt,
-          typeof draft === 'string' ? draft : undefined
-        )
-      ),
-      ...(typeof draft === 'object' && draft),
-    }
-    return options.text.trim() ? options : undefined
-  } catch (e) {
-    console.error(e)
-    return undefined
+  const options = {
+    ...kqmRotationReplayOptions(
+      kqmReplayArgs(
+        database,
+        gender,
+        i18n,
+        teamId,
+        teamOpt,
+        typeof draft === 'string' ? draft : undefined
+      )
+    ),
+    ...(typeof draft === 'object' && draft),
   }
+  return options.text.trim() ? options : undefined
 }
 
 export function kqmBackgroundReplayOf(
@@ -720,14 +707,7 @@ export async function startKqmRun(
       },
     })
     if (isCancelled() || teamRoster(database, teamId) !== roster) return end()
-    if (!result)
-      return end({
-        type: 'error',
-        failure: {
-          type: 'settings',
-          message: 'Every member is kept: nothing to optimize.',
-        },
-      })
+    if (!result) throw new Error('The run ended without a result')
     end(doneOf(result))
   } catch (e) {
     if (e instanceof TeamOptCancelled) return end()
@@ -937,15 +917,22 @@ export function useKqmRun(teamId: string) {
   const [state, setState] = useState<KqmRunState>(() =>
     runState(database, teamId)
   )
-  const [interrupted, setInterrupted] = useState(() =>
+  const subscribeInterrupted = useCallback(
+    (onChange: () => void) => {
+      const stops = [subscribeRun(key, onChange), followTabId(onChange)]
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
+    [key]
+  )
+  const interrupted = useSyncExternalStore(subscribeInterrupted, () =>
     kqmRunInterrupted(database, teamId)
   )
   const activeRoster = teamRoster(database, teamId)
   useEffect(() => {
     setState(runState(database, teamId))
-    setInterrupted(kqmRunInterrupted(database, teamId))
     return subscribeRun(key, () => {
-      setInterrupted(kqmRunInterrupted(database, teamId))
       const next = runState(database, teamId)
       // (the results are a big render: interruptible, so the page does not freeze)
       if (next.type === 'done' || (next.type === 'running' && next.early))
@@ -970,8 +957,8 @@ export function useKqmRun(teamId: string) {
   }, [database, teamId, key])
   const dismissInterrupted = useCallback(() => {
     markRunning(database, teamId)
-    setInterrupted(undefined)
-  }, [database, teamId])
+    notifyRun(key)
+  }, [database, teamId, key])
   const previous = lastRuns[key]
   const lastResult = previous?.type === 'done' ? previous : undefined
   return {

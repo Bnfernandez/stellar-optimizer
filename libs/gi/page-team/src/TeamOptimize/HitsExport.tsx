@@ -1,3 +1,4 @@
+import { fileTime } from '@genshin-optimizer/common/util'
 import type { SimHit, SimulationResult } from '@genshin-optimizer/engine/sim'
 import type { TeamDataOverrides } from '@genshin-optimizer/engine/team'
 import {
@@ -463,7 +464,7 @@ export function HitsExportButton({
           }
       }
     }
-    const file = `${slug(about.team)}-hits-${now.toISOString().slice(0, 10)}`
+    const file = `${slug(about.team)}-hits-${fileTime(now).slice(0, 10)}`
     return { rows, about, file }
   }
 

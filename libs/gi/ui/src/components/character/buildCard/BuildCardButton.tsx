@@ -1,4 +1,5 @@
 import { CardThemed, ModalWrapper } from '@genshin-optimizer/common/ui'
+import { fileTime } from '@genshin-optimizer/common/util'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
 import type { UseName } from '@genshin-optimizer/gi/usage'
 import { countUse, useCounted } from '@genshin-optimizer/gi/usage'
@@ -313,7 +314,7 @@ export function CardImageDialog({
     blobState && blobState.canvas === canvas ? blobState.blob : undefined
   /** (right after a change this render's own is still the picture before it) */
   const upToDate = () => !!canvas && drawnRef.current === canvas
-  const fullName = `${fileName}-${new Date().toISOString().slice(0, 10)}.${format === 'jpeg' ? 'jpg' : 'png'}`
+  const fullName = `${fileName}-${fileTime().slice(0, 10)}.${format === 'jpeg' ? 'jpg' : 'png'}`
 
   const ensureBlob = async () => {
     if (readyBlob && upToDate()) return readyBlob

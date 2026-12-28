@@ -188,26 +188,34 @@ export function KqmCompare({
     }
     setPending('figures')
     countUse('kqm-pick')
-    pickTeamKqm({
-      database,
-      teamId,
-      gender,
-      teamOpt: runSettings,
-      result: base,
-      characterKey,
-      ...choice,
-      // (played again with the picked gear: what its effects change for the whole team)
-      rotation: kqmWrittenRotation(database, gender, i18n, teamId, runSettings),
-      isCancelled: () => cancelled,
-      // (the figures as soon as the pick's build is found; the rankings after)
-      onPreview: (preview) => {
-        if (cancelled) return
-        startTransition(() => {
-          setView(preview)
-          setPending('rankings')
-        })
-      },
-    })
+    const pick = async () =>
+      pickTeamKqm({
+        database,
+        teamId,
+        gender,
+        teamOpt: runSettings,
+        result: base,
+        characterKey,
+        ...choice,
+        // (played again with the picked gear: what its effects change for the whole team)
+        rotation: kqmWrittenRotation(
+          database,
+          gender,
+          i18n,
+          teamId,
+          runSettings
+        ),
+        isCancelled: () => cancelled,
+        // (the figures as soon as the pick's build is found; the rankings after)
+        onPreview: (preview) => {
+          if (cancelled) return
+          startTransition(() => {
+            setView(preview)
+            setPending('rankings')
+          })
+        },
+      })
+    pick()
       .then((next) => {
         if (cancelled) return
         if (!next) return setPending(undefined)
