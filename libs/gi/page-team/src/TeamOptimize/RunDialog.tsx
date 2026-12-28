@@ -37,6 +37,7 @@ import { SlotIcon } from '@genshin-optimizer/gi/svgicons'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { CharacterName, WeaponName } from '@genshin-optimizer/gi/ui'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import BoltIcon from '@mui/icons-material/Bolt'
 import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
@@ -125,6 +126,7 @@ export function RunDialog({
   evaluateOnly?: boolean
 }) {
   const { t } = useTranslation(['page_team', 'charNames_gen'])
+  useCounted('run-window', open)
   const database = useDatabase()
   const { gender } = useDBMeta()
   // (the set effects the rotation times in a run: their switches play no part)

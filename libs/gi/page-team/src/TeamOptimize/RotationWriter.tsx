@@ -53,6 +53,7 @@ import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { CharacterName, Toast } from '@genshin-optimizer/gi/ui'
 import type { UIData } from '@genshin-optimizer/gi/uidata'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import AddIcon from '@mui/icons-material/Add'
 import CloseIcon from '@mui/icons-material/Close'
 import PlaylistAddCheckRoundedIcon from '@mui/icons-material/PlaylistAddCheckRounded'
@@ -558,6 +559,7 @@ function writerOpenStore() {
   const set = (next: boolean) => {
     if (next === open) return
     open = next
+    if (open) countUse('write-rotation')
     for (const l of listeners) l()
   }
   return {

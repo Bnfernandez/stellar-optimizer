@@ -7,6 +7,7 @@ import type {
   SimulationResult,
 } from '@genshin-optimizer/engine/sim'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import CloseIcon from '@mui/icons-material/Close'
 import {
   Box,
@@ -65,6 +66,7 @@ export function FrameDataPanel({
   energy?: boolean
 }) {
   const { t } = useTranslation('page_team')
+  useCounted('frame-data')
   const theme = useTheme()
   const small = useMediaQuery(theme.breakpoints.down('md'))
   const [tab, setTab] = useState(initialTab)

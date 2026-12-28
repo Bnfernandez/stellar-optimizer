@@ -67,6 +67,7 @@ import {
   sameRunEnemy,
   useMemberDrag,
 } from '@genshin-optimizer/gi/ui'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined'
 import CloseIcon from '@mui/icons-material/Close'
@@ -500,6 +501,8 @@ export function KqmSettings({
     onMove: disabled ? undefined : onMove,
   })
   const [tab, setTab] = useState(0)
+  useCounted('kqm-weapons', tab === 1)
+  useCounted('kqm-sets', tab === 2)
   // (a choice shows here at once; the team is saved, and the page around follows, once they pause)
   const [teamOpt, changeTeamOpt, saveChanges] = useAhead(
     savedTeamOpt,

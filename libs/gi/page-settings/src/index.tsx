@@ -5,6 +5,7 @@ import { Box } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import LanguageCard from './LanguageCard'
 import { SnowToggle } from './SnowToggle'
+import { UsageCard } from './UsageCard'
 
 export default function PageSettings() {
   const { t } = useTranslation('ui')
@@ -27,6 +28,7 @@ export default function PageSettings() {
       </Box>
       <DatabaseCard />
       <LocalStorageUsageCard />
+      <UsageCard />
     </Box>
   )
 }

@@ -7,13 +7,15 @@ import { resolve } from 'node:path'
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin'
 /// <reference types="vitest" />
 import react from '@vitejs/plugin-react'
-import { defineConfig, normalizePath, type Plugin } from 'vite'
+import { defineConfig, minifySync, normalizePath, type Plugin } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 // biome-ignore lint/style/noRestrictedImports: the build plugin below must run the exact derivation used at runtime
 import { deriveCoreStats } from '../../engine/packages/data/stats/src/coreStats/derive'
 import { testTier } from '../../engine/tools/testTier.mjs'
 // biome-ignore lint/style/noRestrictedImports: as above
 import * as changelog from '../../libs/gi/ui/src/changelog/types'
+// biome-ignore lint/style/noRestrictedImports: put into the page as text
+import { watchStart } from '../../libs/gi/usage/src/early'
 import pkg from '../../package.json' with { type: 'json' }
 import { missingLocales } from './locales-missing.mts'
 import {
@@ -258,6 +260,21 @@ function cloudflareWebAnalyticsPlugin(): Plugin {
   }
 }
 
+/** The page's first script: it tells of an app that never starts (see libs/gi/usage/src/early.ts) */
+function earlyWatchPlugin(): Plugin {
+  const { code } = minifySync('early.js', `(${watchStart})()`)
+  return {
+    name: 'go-early-watch',
+    apply: 'build',
+    transformIndexHtml: (html) =>
+      // (after the charset, which has to be in the page's first 1024 bytes)
+      html.replace(
+        '<meta charset="utf-8" />',
+        (meta) => `${meta}<script>${code}</script>`
+      ),
+  }
+}
+
 const localeDirs = [
   '../../libs/common/localization/assets/locales',
   '../../libs/gi/localization/assets/locales',
@@ -387,6 +404,7 @@ export default defineConfig(({ command }) => ({
     bootLocalesPlugin(),
     inlineSmallCssPlugin(),
     buildVersionPlugin(),
+    earlyWatchPlugin(),
     cloudflareWebAnalyticsPlugin(),
     // static landing pages (/<name>-optimizer/, /optimizers/), sitemap.xml and robots.txt
     seoPagesPlugin({
@@ -481,6 +499,9 @@ export default defineConfig(({ command }) => ({
     // Scripts import each other by names that stay the same, and the page's import map says which
     // file each one is: a changed script no longer renames every script that uses it.
     chunkImportMap: true,
+    // GO_SOURCEMAPS=1: a deploy's, which tools/site/keep-source-maps.mjs moves out of the build to read
+    // the errors players run into with; the scripts do not name them
+    sourcemap: process.env.GO_SOURCEMAPS === '1' ? 'hidden' : false,
     reportCompressedSize: true,
     // The bundled npm packages' licences (they ask for their notices to travel with the
     // code). Not linked from the UI; next to LICENSE.txt (public/) at the site root.

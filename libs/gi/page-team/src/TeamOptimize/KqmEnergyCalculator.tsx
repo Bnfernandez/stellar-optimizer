@@ -30,6 +30,7 @@ import { teamOptEnergyRotationFields } from '@genshin-optimizer/gi/db'
 import { useDBMeta } from '@genshin-optimizer/gi/db-ui'
 import { getCharEle } from '@genshin-optimizer/gi/stats'
 import { CharacterName, WeaponName } from '@genshin-optimizer/gi/ui'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import AddIcon from '@mui/icons-material/Add'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
@@ -163,6 +164,7 @@ export function KqmEnergyCalculator({
   onUseRotationInputs?: () => void
 }) {
   const { t } = useTranslation(['page_team', 'charNames_gen'])
+  useCounted('er-calculator')
   const keys = members.map((m) => m.characterKey)
   const setSettings: typeof setSettingsProp = (update) => {
     if (!readOnly) setSettingsProp(update)

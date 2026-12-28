@@ -24,6 +24,7 @@ import type {
 } from '@genshin-optimizer/gi/db'
 import type { i18n } from 'i18next'
 import { kqmEnergyEstimate } from './energyEstimate'
+import { loggedFailure } from './runFailure'
 import { kqmSettingsJson } from './settingsJson'
 import { kqmBackgroundReplayOf, kqmReplayOf } from './useKqmRun'
 
@@ -95,7 +96,8 @@ export function kqmRotationEnergyOf(
       fixed
     )
     return { energy: played?.energy, rotationTime: played?.rotationTime }
-  } catch {
+  } catch (error) {
+    loggedFailure(error)
     return {}
   }
 }
@@ -138,7 +140,10 @@ export function kqmRotationEnergyInBackground(
       energy: played?.energy,
       rotationTime: played?.rotationTime,
     }))
-    .catch(() => ({}))
+    .catch((error) => {
+      loggedFailure(error)
+      return {}
+    })
     .finally(() => player.close())
   return { result, cancel: () => player.close() }
 }

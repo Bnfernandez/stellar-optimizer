@@ -6,6 +6,7 @@ import type {
   RotationWordStep,
 } from '@genshin-optimizer/engine/sim'
 import { rotationWords } from '@genshin-optimizer/engine/sim'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded'
 import HourglassEmptyRoundedIcon from '@mui/icons-material/HourglassEmptyRounded'
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined'
@@ -86,6 +87,7 @@ function SearchDialog({
   ...input
 }: SearchDialogProps) {
   const { t } = useTranslation('page_team')
+  useCounted('search-rotations')
   const { tab, teamId, text, names } = input
   const team = tab === 'team'
   const search = useRotationSearch(input)

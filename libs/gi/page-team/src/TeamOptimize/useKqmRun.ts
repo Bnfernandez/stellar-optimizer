@@ -27,6 +27,7 @@ import { useDatabase, useDBMeta } from '@genshin-optimizer/gi/db-ui'
 import { KQM_TIER_MODEL, nextPaint } from '@genshin-optimizer/gi/solver'
 import type { RunEnemy } from '@genshin-optimizer/gi/ui'
 import { runEnemyKey, runEnemyOf, sameRunEnemy } from '@genshin-optimizer/gi/ui'
+import { countRun } from '@genshin-optimizer/gi/usage'
 import type { i18n } from 'i18next'
 import {
   startTransition,
@@ -42,7 +43,7 @@ import { familyTiming, kqmSharedKey } from './kqmVersions'
 import { kqmRotationReplay, kqmRotationReplayOptions } from './rotationReplay'
 import { attacksPrint, NO_TIMING, runPlayedRotationKey } from './rotationStore'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure, whyOf } from './runFailure'
 import {
   sameBuildRoster,
   sameRoster,
@@ -666,6 +667,7 @@ export async function startKqmRun(
       ),
   }
   jobs.set(key, job)
+  const endRun = countRun('kqm')
   markRunning(database, teamId, Date.now())
   notifyRun(key)
   const isCancelled = () => job.cancelled
@@ -675,6 +677,8 @@ export async function startKqmRun(
   const end = (s?: KqmRunState) => {
     stopFollowing()
     job.line.stop()
+    if (s?.type === 'error') endRun('failed', whyOf(s.failure))
+    else endRun(s ? 'done' : 'stopped')
     if (jobs.get(key) !== job) return
     markRunning(database, teamId)
     if (s) keep(database, teamId, s, start)
@@ -727,8 +731,8 @@ export async function startKqmRun(
     end(doneOf(result))
   } catch (e) {
     if (e instanceof TeamOptCancelled) return end()
-    const failure = runFailureOf(e)
-    if (failure.type === 'broken') console.error(e)
+    const failure = loggedFailure(e)
+    endRun('failed', whyOf(failure))
     // (what it went on from stays the last result)
     end(begun ? undefined : { type: 'error', failure })
   }

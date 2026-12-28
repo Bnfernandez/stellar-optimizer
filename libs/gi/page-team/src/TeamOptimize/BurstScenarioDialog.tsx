@@ -3,6 +3,7 @@ import type { BurstPlan } from '@genshin-optimizer/engine/optimizers/rotation'
 import { burstSchedule } from '@genshin-optimizer/engine/optimizers/rotation'
 import { rotationWords } from '@genshin-optimizer/engine/sim'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import { Alert, Box, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -65,6 +66,7 @@ export function BurstScenarioDialog(props: ScenarioDialogProps) {
 
 function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
   const { t } = useTranslation('page_team')
+  useCounted('burst-scenarios')
   const { tab, teamId, text, names, teamOpt } = input
   const isTeam = tab === 'team'
   const database = useDatabase()

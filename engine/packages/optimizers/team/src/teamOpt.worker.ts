@@ -1,4 +1,5 @@
 import { SandboxStorage } from '@genshin-optimizer/common/database'
+import { postedError } from '@genshin-optimizer/common/util'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { ArtCharDatabase } from '@genshin-optimizer/gi/db'
 import { prewarmSolver, setGpuPageVisible } from '@genshin-optimizer/gi/solver'
@@ -101,7 +102,7 @@ self.onmessage = async ({ data }: MessageEvent<TeamOptWorkerMessage>) => {
     else
       post({
         type: 'error',
-        message: error instanceof Error ? error.message : String(error),
+        ...postedError(error),
         isSettings: error instanceof TeamOptSettingsError,
       })
   } finally {

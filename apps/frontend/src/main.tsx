@@ -1,5 +1,6 @@
 import { stopAppStorage } from '@genshin-optimizer/common/database'
 import { isDev } from '@genshin-optimizer/common/util'
+import { reportProblem } from '@genshin-optimizer/gi/usage'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App, { preloadInitialRoute } from './app/App'
@@ -8,7 +9,10 @@ import StorageError from './app/StorageError'
 import { openStorage } from './app/storage'
 import { keepTranslatedPageWorking } from './app/translatedPage'
 import { startUpdateCheck } from './app/updateCheck'
+import { startCounting } from './app/usage'
 import './index.css'
+
+startCounting()
 
 // An iPhone zooms the page in on a field with text below 16px, unless the page names a largest zoom
 // (pinching still goes further there; on Android it would not)
@@ -57,8 +61,13 @@ let mode: 'main' | 'newtab' = 'main'
 let root = createRoot(document.getElementById('root') as HTMLElement)
 // The data are read before the app starts (the loading screen shows until then): from IndexedDB,
 // moved there from localStorage the first time
+const late = setTimeout(
+  () => reportProblem('start', 'The data did not open in 30 seconds'),
+  30_000
+)
 openStorage().then(
   () => {
+    clearTimeout(late)
     if (mode !== 'main') return
     root.render(
       <React.StrictMode>
@@ -67,6 +76,8 @@ openStorage().then(
     )
   },
   (error: unknown) => {
+    clearTimeout(late)
+    reportProblem('storage', error)
     console.error(error)
     if (mode !== 'main') return
     root.render(

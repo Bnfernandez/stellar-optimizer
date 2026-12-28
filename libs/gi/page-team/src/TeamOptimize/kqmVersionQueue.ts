@@ -1,5 +1,6 @@
 import type { ArtCharDatabase } from '@genshin-optimizer/gi/db'
 import { showUndoToast } from '@genshin-optimizer/gi/ui'
+import { countRun } from '@genshin-optimizer/gi/usage'
 import { useSyncExternalStore } from 'react'
 import { memberSetKey } from './kqmVersionCombos'
 import { startVersionRun } from './kqmVersionRun'
@@ -324,6 +325,7 @@ function tellFound({ database, i18n }: VersionSite, ids: readonly string[]) {
 
 async function workOff() {
   const { database } = site!
+  const endRun = countRun('variants')
   const lineups: Lineups = new Map()
   const ids = new Set<string>()
   while (queue.length && site!.database === database) {
@@ -350,6 +352,7 @@ async function workOff() {
   }
   current = undefined
   done = []
+  endRun(token.stopped || token.cancelled ? 'stopped' : 'done')
   // (another database's by now)
   if (queue.length) return workOff()
   isWorking = false

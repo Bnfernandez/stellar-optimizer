@@ -55,6 +55,7 @@ import {
   useMemberDrag,
   useMoveMembers,
 } from '@genshin-optimizer/gi/ui'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import CloseIcon from '@mui/icons-material/Close'
 import GroupsIcon from '@mui/icons-material/Groups'
 import SyncAltRoundedIcon from '@mui/icons-material/SyncAltRounded'
@@ -906,6 +907,7 @@ export default function TeamBuildWorkspace({
         revealKqm(false)
         return false
       }
+      countUse('use-scenario')
       showUndoToast({
         message: isYours
           ? t('teamOpt.bursts.usedBuilds', 'Builds in use')
@@ -943,6 +945,7 @@ export default function TeamBuildWorkspace({
         revealKqm(false)
         return false
       }
+      countUse('use-rotation')
       const { run } = rotation
       const dps = formatRateFull(rotation.dps, 1)
       showUndoToast({

@@ -12,6 +12,7 @@ import type {
   ICachedCharacter,
   Team,
 } from '@genshin-optimizer/gi/db'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import { uniqueName } from '../buildNames'
 
 /** Which members a Save or an Equip applies to, and who keeps a weapon two of them share */
@@ -755,6 +756,7 @@ export function saveTeamResult(
   name: string,
   options?: ApplyOptions & { update?: readonly CharacterKey[] }
 ) {
+  countUse('save-build')
   const saved: NonNullable<Team['savedOptimization']> = {}
   const now = Date.now()
   for (const member of changedMembers(database, teamId, result, options)) {

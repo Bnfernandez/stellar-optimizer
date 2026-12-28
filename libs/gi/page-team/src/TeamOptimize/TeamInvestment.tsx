@@ -63,6 +63,7 @@ import {
   TILE,
   WeaponName,
 } from '@genshin-optimizer/gi/ui'
+import { countRun } from '@genshin-optimizer/gi/usage'
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded'
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded'
@@ -98,18 +99,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { picturedGameMode } from '../Enemy/gameMode'
-import {
-  type ComboRotation,
-  ComboRotations,
-  ConsRotations,
-  type ConsRotationTexts,
-  comboRotationOf,
-  consRotationOf,
-  readComboRotations,
-  readConsRotations,
-  writeComboRotations,
-  writeConsRotations,
-} from './ConsRotations'
+import { ComboRotations, ConsRotations } from './ConsRotations'
 import {
   type ConsPoint,
   comparisonScorer,
@@ -129,6 +119,15 @@ import {
   planInvestments,
   startInvestment,
 } from './consInvestment'
+import type { ComboRotation, ConsRotationTexts } from './consRotationTexts'
+import {
+  comboRotationOf,
+  consRotationOf,
+  readComboRotations,
+  readConsRotations,
+  writeComboRotations,
+  writeConsRotations,
+} from './consRotationTexts'
 import { useFailureText } from './failureText'
 import { formatGain, formatRateFull } from './format'
 import { InvestmentLimitCells, limitColumns } from './InvestmentMemberLimits'
@@ -142,7 +141,7 @@ import {
   useMemberNames,
 } from './rotationReplay'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure, whyOf } from './runFailure'
 import {
   focusSx,
   hairline,
@@ -522,7 +521,8 @@ export function TeamInvestment({
         )
         memo.set(key, suggestions)
         return suggestions
-      } catch {
+      } catch (error) {
+        console.error(error)
         memo.set(key, [])
         return []
       }
@@ -1066,6 +1066,7 @@ export function TeamInvestment({
       cancelled = true
       run?.close()
     }
+    const endRun = countRun('investment')
     setRunning(true)
     setError(undefined)
     setProgress(undefined)
@@ -1226,10 +1227,11 @@ export function TeamInvestment({
       setSelectedBudget(runBudget)
     } catch (e) {
       if (cancelled || e instanceof TeamOptCancelled) return
-      const failure = runFailureOf(e)
-      if (failure.type === 'broken') console.error(e)
+      const failure = loggedFailure(e)
+      endRun('failed', whyOf(failure))
       setError(failure)
     } finally {
+      endRun(cancelled ? 'stopped' : 'done')
       run?.close()
       run = undefined
       if (!cancelled) {

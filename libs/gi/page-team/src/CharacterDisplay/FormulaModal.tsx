@@ -12,6 +12,7 @@ import {
   resolveInfo,
 } from '@genshin-optimizer/gi/ui'
 import type { CalcResult, UIData } from '@genshin-optimizer/gi/uidata'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import type { DisplaySub } from '@genshin-optimizer/gi/wr'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { Box, ButtonBase, Typography } from '@mui/material'
@@ -34,6 +35,7 @@ export default function FormulaModal() {
   const { modalOpen, data, node, setFormulaData } =
     useContext(FormulaDataContext)
   const { t } = useTranslation(['loadout', 'page_character'])
+  useCounted('formulas', !!modalOpen)
   const titleId = useId()
   const [all, setAll] = useState(false)
   const close = () => {

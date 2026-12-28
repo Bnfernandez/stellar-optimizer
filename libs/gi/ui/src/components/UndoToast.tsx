@@ -1,3 +1,4 @@
+import { countUse } from '@genshin-optimizer/gi/usage'
 import UndoRoundedIcon from '@mui/icons-material/UndoRounded'
 import { Button, Portal } from '@mui/material'
 import type { ReactNode } from 'react'
@@ -24,6 +25,12 @@ const emit = () => listeners.forEach((listener) => listener())
 export function showUndoToast(value: Omit<UndoNotice, 'id'>) {
   notice = { ...value, id: nextId++ }
   emit()
+}
+
+function undo(from: UndoNotice) {
+  countUse('undo')
+  from.undo()
+  close(from.id)
 }
 
 function close(id: number) {
@@ -66,8 +73,7 @@ export function UndoToastHost() {
       )
         return
       e.preventDefault()
-      current.undo()
-      close(current.id)
+      undo(current)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -90,10 +96,7 @@ export function UndoToastHost() {
             color="inherit"
             startIcon={<UndoRoundedIcon />}
             aria-keyshortcuts="Control+Z Meta+Z"
-            onClick={() => {
-              current.undo()
-              close(current.id)
-            }}
+            onClick={() => undo(current)}
           >
             {t('undo', 'Undo')}
           </Button>

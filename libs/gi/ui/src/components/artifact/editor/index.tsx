@@ -35,6 +35,7 @@ import type { IArtifact, ISubstat } from '@genshin-optimizer/gi/good'
 import { getArtSetStat } from '@genshin-optimizer/gi/stats'
 import { SlotIcon, StatIcon } from '@genshin-optimizer/gi/svgicons'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import {
   getArtifactEfficiency,
   getMainStatDisplayStr,
@@ -159,6 +160,7 @@ function Editor({
   const uploadFiles = useCallback(
     (files?: FileList | null) => {
       if (!files?.length) return
+      countUse('import-scan')
       setShow(true)
       queue.addFiles(Array.from(files).map((f) => ({ f, fName: f.name })))
     },
@@ -379,6 +381,7 @@ function Editor({
   }, [queue])
 
   const added = (id: string) => {
+    countUse('add-artifact')
     showUndoToast({
       message: t('editor.addedToast', 'Artifact added'),
       undo: () => database.arts.remove(id),

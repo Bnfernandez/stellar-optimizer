@@ -14,6 +14,7 @@ import { range, shouldShowDevComponents } from '@genshin-optimizer/common/util'
 import { addDevData } from '@genshin-optimizer/gi/db'
 import { DatabaseContext, useTeamCounts } from '@genshin-optimizer/gi/db-ui'
 import { FlowerIcon } from '@genshin-optimizer/gi/svgicons'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import { Delete, Download, ImportExport, Upload } from '@mui/icons-material'
 import CheckIcon from '@mui/icons-material/Check'
 import CheckroomIcon from '@mui/icons-material/Checkroom'
@@ -188,6 +189,7 @@ function DataCard({
     await nextPaint()
     try {
       await navigator.clipboard.writeText(JSON.stringify(database.exportGOOD()))
+      countUse('export-data')
       setCopied(true)
     } catch (e) {
       console.error(e)
@@ -255,6 +257,7 @@ function DataCard({
       a.href = url
       document.body.appendChild(a)
       a.click()
+      countUse('export-data')
       document.body.removeChild(a)
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (e) {
@@ -278,6 +281,7 @@ function DataCard({
         return
       database.swapStorage(mainDB)
       setDatabase(index, database)
+      countUse('switch-database')
     } catch (e) {
       console.error('Failed to swap database', e)
     } finally {

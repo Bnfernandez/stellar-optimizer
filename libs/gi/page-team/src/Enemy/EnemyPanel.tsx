@@ -31,6 +31,7 @@ import {
   stygianBossTitle,
   stygianPhaseName,
 } from '@genshin-optimizer/gi/ui'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded'
@@ -84,6 +85,7 @@ type Mode = 'custom' | 'stygian'
  */
 export function EnemyPanel({ teamId }: { teamId: string }) {
   const { t } = useTranslation('page_team')
+  useCounted('enemy')
   const team = useEnemyTeam(teamId)
   const applied = team && appliedStygianPreset(team)
   const setEnemy = useSetEnemy(teamId)

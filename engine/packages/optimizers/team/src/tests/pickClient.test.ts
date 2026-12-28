@@ -183,6 +183,8 @@ describe('the worker’s side of the picks', () => {
     vi.mocked(teamOptResultSession).mockRejectedValue(new Error('No team'))
     const host = createPickHost((reply) => answers.push(reply))
     await host.handle(request)
-    expect(answers).toEqual([{ type: 'pickError', id: 1, message: 'No team' }])
+    expect(answers).toMatchObject([
+      { type: 'pickError', id: 1, message: 'No team' },
+    ])
   })
 })

@@ -1,3 +1,5 @@
+import type { PostedError } from '@genshin-optimizer/common/util'
+import { errorFrom, workerFailure } from '@genshin-optimizer/common/util'
 import { databaseSnapshot } from '@genshin-optimizer/engine/team'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { ArtCharDatabase } from '@genshin-optimizer/gi/db'
@@ -78,7 +80,7 @@ export type TeamOptWorkerReply =
       slots: Partial<Record<CharacterKey, TeamOptEmptySlot[]>>
       pool?: TeamOptPoolCauses
     }
-  | { type: 'error'; message: string; isSettings?: boolean }
+  | ({ type: 'error'; isSettings?: boolean } & PostedError)
 
 /**
  * Posts a run's progress until `stop`: on a timer, and at the run's steps, since a search on the
@@ -214,8 +216,10 @@ export function startTeamOptWorker(
   let worker: Worker
   try {
     worker = takeWorker()
-  } catch {
-    throw new TeamOptWorkerUnavailable('Could not start Team Optimize worker')
+  } catch (error) {
+    throw new TeamOptWorkerUnavailable(
+      `Could not start Team Optimize worker: ${error}`
+    )
   }
   let finish: (error?: Error, keepWarm?: boolean) => void
   const done = new Promise<void>((resolve, reject) => {
@@ -254,8 +258,12 @@ export function startTeamOptWorker(
     }
     worker.onerror = (event) => {
       event.preventDefault()
-      const message = event.message || 'Team Optimize worker failed'
-      finish(ready ? new Error(message) : new TeamOptWorkerUnavailable(message))
+      finish(
+        errorFrom(
+          workerFailure(event, 'Team Optimize worker failed'),
+          ready ? Error : TeamOptWorkerUnavailable
+        )
+      )
     }
     worker.onmessageerror = () =>
       finish(new Error('Could not read Team Optimize result'))
@@ -310,9 +318,7 @@ export function startTeamOptWorker(
           break
         case 'error':
           finish(
-            data.isSettings
-              ? new TeamOptSettingsError(data.message)
-              : new Error(data.message)
+            errorFrom(data, data.isSettings ? TeamOptSettingsError : Error)
           )
           break
       }

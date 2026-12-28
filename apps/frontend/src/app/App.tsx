@@ -20,6 +20,7 @@ import {
   UndoToastHost,
   useSnow,
 } from '@genshin-optimizer/gi/ui'
+import { countPage, countStart, pageName } from '@genshin-optimizer/gi/usage'
 import {
   Box,
   Container,
@@ -312,6 +313,8 @@ function App() {
     })
   }, [database, databases])
   useMainPhaseEnemies(database)
+  const [hadData] = useState(() => databases.some(hasEntries))
+  useEffect(() => countStart(() => hadData), [hadData])
   const dbContextObj = useMemo(
     () => ({ databases, setDatabases, database, setDatabase }),
     [databases, setDatabases, database, setDatabase]
@@ -329,6 +332,7 @@ function App() {
                   renders (clicked tabs and nav items show at once, see useOptimisticValue) */}
               <HashRouter basename="/" future={{ v7_startTransition: true }}>
                 <NavigationProgress />
+                <PageCount />
                 <Content />
                 <ScrollTop />
                 <FeedbackButton />
@@ -493,6 +497,16 @@ function Pages() {
       </PagesAhead>
     </Suspense>
   )
+}
+
+const hasEntries = ({ chars, arts, weapons, teams }: ArtCharDatabase) =>
+  [chars, arts, weapons, teams].some(({ keys }) => keys.length)
+
+/** Counts the page opened (by the address: its copies drawn ahead are no visits) */
+function PageCount() {
+  const { pathname } = useLocation()
+  useEffect(() => countPage(pageName(pathname)), [pathname])
+  return null
 }
 
 function PageTitle() {

@@ -19,6 +19,7 @@ import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { TeamOpt } from '@genshin-optimizer/gi/db'
 import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
 import { useNumWorkers } from '@genshin-optimizer/gi/ui'
+import { countRun } from '@genshin-optimizer/gi/usage'
 import {
   type RefObject,
   useCallback,
@@ -76,6 +77,7 @@ import {
   playedRotationKey,
   useRotationSettings,
 } from './rotationStore'
+import { runFailureOf, whyOf } from './runFailure'
 import { yieldToPage } from './yieldToPage'
 
 /** What a tab's Burst scenarios are of: its rotation, its settings now, and its last run's builds */
@@ -372,6 +374,7 @@ export function useBurstScenarios({
       setRunning(true)
       setEnded(undefined)
     }
+    const endRun = own.finds ? countRun('burst-scenarios') : undefined
 
     const find = (plan: BurstPlan, options: Parameters<FindBuilds>[1]) => {
       const args = {
@@ -474,18 +477,21 @@ export function useBurstScenarios({
     })
       .catch((error) => {
         console.error(error)
+        endRun?.('failed', whyOf(runFailureOf(error)))
         return false
       })
       .then(
         live((isDone: boolean) => {
           job.current = undefined
           if (!own.finds) return
+          endRun?.(isDone ? 'done' : 'stopped')
           setRunning(false)
           setRun((r) => r && { ...r, end: Date.now() })
           setEnded(isDone ? 'done' : 'stopped')
         })
       )
       .finally(() => {
+        endRun?.('stopped')
         runner?.release()
         if (!job.current?.finds) keepTeamOptWorkers(1)
       })

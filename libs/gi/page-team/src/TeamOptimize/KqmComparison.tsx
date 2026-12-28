@@ -25,6 +25,7 @@ import {
   WeaponName,
   weaponSheetNs,
 } from '@genshin-optimizer/gi/ui'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
@@ -53,7 +54,7 @@ import { MemberAvatar } from './MemberAvatar'
 import { DrawnCheck, pressSx, workingSx } from './motion'
 import { behindText, RankList, type RankOption } from './RankList'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure } from './runFailure'
 import { WeaponDetails, WeaponThumb } from './TeamOptResults'
 import { focusSx, hairline, numSx, quickSx, smallLabelSx, type } from './ui'
 import { kqmWrittenRotation } from './useKqmRun'
@@ -186,6 +187,7 @@ export function KqmCompare({
       return
     }
     setPending('figures')
+    countUse('kqm-pick')
     pickTeamKqm({
       database,
       teamId,
@@ -214,9 +216,7 @@ export function KqmCompare({
       })
       .catch((reason) => {
         if (cancelled) return
-        const failure = runFailureOf(reason)
-        if (failure.type === 'broken') console.error(reason)
-        setError(failure)
+        setError(loggedFailure(reason))
         setPending(undefined)
         shownTotal.set(undefined)
       })

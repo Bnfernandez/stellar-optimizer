@@ -1,5 +1,7 @@
 import { CardThemed, ModalWrapper } from '@genshin-optimizer/common/ui'
 import { useDatabase } from '@genshin-optimizer/gi/db-ui'
+import type { UseName } from '@genshin-optimizer/gi/usage'
+import { countUse, useCounted } from '@genshin-optimizer/gi/usage'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseIcon from '@mui/icons-material/Close'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
@@ -94,6 +96,7 @@ function BuildCardDialog({ onClose }: { onClose: () => void }) {
   const render = useMemo(() => data && (() => renderBuildCard(data)), [data])
   return (
     <CardImageDialog
+      use="picture-build"
       title={t('buildCard.title', 'Build card')}
       alt={t('buildCard.alt', {
         defaultValue: '{{name}}’s build',
@@ -127,6 +130,7 @@ function BuildCardDialog({ onClose }: { onClose: () => void }) {
  * last picture stays up meanwhile, and a quick series of changes is drawn once.
  */
 export function CardImageDialog({
+  use,
   title,
   alt,
   fileName,
@@ -141,6 +145,8 @@ export function CardImageDialog({
   onClose,
   children,
 }: {
+  /** which picture it is, for the site's usage counts */
+  use: UseName
   title: string
   alt: string
   /** without its date and extension: "Furina-build" saves as "Furina-build-2026-11-09.png" */
@@ -178,6 +184,7 @@ export function CardImageDialog({
   children?: ReactNode
 }) {
   const { t } = useTranslation('ui')
+  useCounted(use)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | undefined>()
   const [blobState, setBlobState] = useState<{
     canvas: HTMLCanvasElement
@@ -333,6 +340,7 @@ export function CardImageDialog({
       a.href = url
       a.download = fullName
       a.click()
+      countUse('picture-taken')
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
       failed('save', e)
@@ -367,6 +375,7 @@ export function CardImageDialog({
       // (drawn and encoded for longer than a tap counts: it is ready for the next one)
       if (navigator.userActivation && !navigator.userActivation.isActive) return
       await navigator.share({ files: [file], title })
+      countUse('picture-taken')
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') failed('share', e)
     }
@@ -392,6 +401,7 @@ export function CardImageDialog({
       await navigator.clipboard.write([
         new ClipboardItem({ 'image/png': png() }),
       ])
+      countUse('picture-taken')
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (e) {

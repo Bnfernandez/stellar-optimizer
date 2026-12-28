@@ -18,6 +18,7 @@ import { yieldTask } from '@genshin-optimizer/gi/solver'
 import type { TeamData } from '@genshin-optimizer/gi/ui'
 import { GetCalcDisplay } from '@genshin-optimizer/gi/ui'
 import type { CalcResult, UIData } from '@genshin-optimizer/gi/uidata'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import { input, type NumNode } from '@genshin-optimizer/gi/wr'
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
@@ -493,6 +494,7 @@ export function HitsExportButton({
   ) => {
     setAnchor(null)
     setBusy(true)
+    countUse('export-hits')
     try {
       await use(await prepare())
     } finally {

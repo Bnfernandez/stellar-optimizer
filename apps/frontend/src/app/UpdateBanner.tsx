@@ -1,4 +1,5 @@
 import { Toast } from '@genshin-optimizer/gi/ui'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import NewReleasesRoundedIcon from '@mui/icons-material/NewReleasesRounded'
 import { Button } from '@mui/material'
 import { useEffect, useState } from 'react'
@@ -46,6 +47,7 @@ export function UpdateBanner() {
           color="secondary"
           disabled={reloading}
           onClick={() => {
+            countUse('update')
             setReloading(true)
             void applyUpdate().finally(() =>
               setTimeout(() => setReloading(false), 2000)

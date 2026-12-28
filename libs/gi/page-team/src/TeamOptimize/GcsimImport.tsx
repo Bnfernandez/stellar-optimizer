@@ -6,6 +6,7 @@ import {
 } from '@genshin-optimizer/engine/sim'
 import type { CharacterKey } from '@genshin-optimizer/gi/consts'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
+import { useCounted } from '@genshin-optimizer/gi/usage'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import CloseIcon from '@mui/icons-material/Close'
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded'
@@ -81,6 +82,7 @@ export function GcsimImportDialog({
   }
 }) {
   const { t } = useTranslation('page_team')
+  useCounted('import-gcsim')
   const titleId = useId()
   const [text, setText] = useState(initial)
   const deferred = useDeferredValue(text)

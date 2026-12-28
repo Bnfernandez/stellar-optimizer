@@ -11,6 +11,8 @@ const KEEP_LOCAL_KEYS = new Set([
   'GONewTabDetection',
   'i18nextLng',
   'stellar-notrack',
+  'stellar-usage',
+  'stellar-usage-url',
   'GOGettingStartedHidden',
   'go_opt_gpu',
   'snow_effect_enabled',

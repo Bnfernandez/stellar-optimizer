@@ -69,3 +69,5 @@ export {
   nameToKey,
 } from './lib/util'
 export { validateValue } from './lib/validation'
+export type { PostedError } from './lib/workerError'
+export { errorFrom, postedError, workerFailure } from './lib/workerError'

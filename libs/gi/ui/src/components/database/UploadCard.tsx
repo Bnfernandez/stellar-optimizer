@@ -9,6 +9,7 @@ import type {
 } from '@genshin-optimizer/gi/db'
 import { DatabaseContext } from '@genshin-optimizer/gi/db-ui'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import { Close, FileOpen } from '@mui/icons-material'
 import TextSnippetIcon from '@mui/icons-material/TextSnippet'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
@@ -1051,6 +1052,7 @@ function GOUploadAction({
       importedDatabase.dbMeta.set({ importOptions: optionsRef.current })
       importedDatabase.takeStorageFrom(database)
       setDatabase(index, importedDatabase)
+      countUse('import-file')
     } catch (err) {
       console.error('Failed to replace database', err)
       if (mountedRef.current) {

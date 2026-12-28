@@ -20,6 +20,7 @@ import { enkaToGood } from '@genshin-optimizer/gi/good'
 import { getCharEle, getCharStat } from '@genshin-optimizer/gi/stats'
 import { ElementIcon } from '@genshin-optimizer/gi/svgicons'
 import { giCtaSx, giTokens } from '@genshin-optimizer/gi/theme'
+import { countUse } from '@genshin-optimizer/gi/usage'
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
@@ -145,6 +146,7 @@ export function EnkaImportDialog({ onClose }: { onClose: () => void }) {
           imported.dbMeta.set({ gender: data.gender })
         imported.takeStorageFrom(database)
         setDatabase(database.dbIndex - 1, imported)
+        countUse('import-enka')
         await imported
           .toExtraLocalDBAsync()
           .catch((e) => console.error('Failed to save database backup copy', e))

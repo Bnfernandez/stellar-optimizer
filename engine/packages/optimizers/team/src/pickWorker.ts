@@ -1,4 +1,5 @@
 import { SandboxStorage } from '@genshin-optimizer/common/database'
+import { postedError } from '@genshin-optimizer/common/util'
 import { ArtCharDatabase } from '@genshin-optimizer/gi/db'
 import type { TeamOptPickReply, TeamOptPickRequest } from './pickClient'
 import { initStatus, teamOptSolver } from './runSolver'
@@ -76,11 +77,7 @@ export function createPickHost(post: (reply: TeamOptPickReply) => void) {
         if (running.has(id)) post(reply)
       } catch (error) {
         if (running.has(id))
-          post({
-            type: 'pickError',
-            id,
-            message: error instanceof Error ? error.message : String(error),
-          })
+          post({ type: 'pickError', id, ...postedError(error) })
       } finally {
         running.delete(id)
       }

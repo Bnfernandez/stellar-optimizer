@@ -1,6 +1,6 @@
 import { KEEP_BASE_ROTATION } from '@genshin-optimizer/engine/optimizers/rotation'
 import { describe, expect, it } from 'vitest'
-import { comboRotationOf, consRotationOf } from './ConsRotations'
+import { comboRotationOf, consRotationOf } from './consRotationTexts'
 
 describe('rotations per constellation', () => {
   it('plays its own, else the nearest lower one’s, else the team’s; the run’s plays the team’s', () => {

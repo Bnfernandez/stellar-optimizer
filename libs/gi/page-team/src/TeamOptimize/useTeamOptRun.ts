@@ -11,7 +11,6 @@ import {
   runTeamOpt,
   startTeamOptWorker,
   TeamOptCancelled,
-  TeamOptWorkerUnavailable,
 } from '@genshin-optimizer/engine/optimizers/team'
 import type { BonusStats, RunAttackState } from '@genshin-optimizer/engine/team'
 import { teamOptMembers } from '@genshin-optimizer/engine/team'
@@ -26,6 +25,7 @@ import { useDatabase, useDBMeta } from '@genshin-optimizer/gi/db-ui'
 import { nextPaint } from '@genshin-optimizer/gi/solver'
 import type { RunEnemy } from '@genshin-optimizer/gi/ui'
 import { runEnemyOf, useNumWorkers } from '@genshin-optimizer/gi/ui'
+import { countRun } from '@genshin-optimizer/gi/usage'
 import {
   startTransition,
   useCallback,
@@ -40,7 +40,7 @@ import { readAutoRankEquipment } from './autoRankEquipment'
 import { teamRunRotationForRun } from './rotationReplay'
 import { playedRotationKey, runPlayedRotationKey } from './rotationStore'
 import type { RunFailure } from './runFailure'
-import { runFailureOf } from './runFailure'
+import { loggedFailure, needsWorker, whyOf } from './runFailure'
 import { captureRunGear, useRunGear } from './runGear'
 import {
   runAsPlaced,
@@ -355,6 +355,7 @@ export function useTeamOptRun(teamId: string) {
         }
       }
       const startTime = performance.now()
+      const endRun = countRun(evaluateOnly ? 'team-calculate' : 'team-optimize')
       Object.assign(status.current, initStatus(), { step: undefined })
       setState({ type: 'running', startTime, evaluateOnly })
       try {
@@ -441,6 +442,7 @@ export function useTeamOptRun(teamId: string) {
         }
         const updates = {
           onResult: (result: TeamOptResult) => {
+            endRun('done')
             const rotation = result.writtenRotation
             const willRank = autoRank && result.optimized.length > 0
             show(
@@ -491,8 +493,7 @@ export function useTeamOptRun(teamId: string) {
           stopWorker = worker.stop
           await worker.done
         } catch (error) {
-          if (!(error instanceof TeamOptWorkerUnavailable) || cancelled)
-            throw error
+          needsWorker(error, cancelled)
           await runTeamOpt(
             database,
             job,
@@ -509,7 +510,7 @@ export function useTeamOptRun(teamId: string) {
         if (shown) {
           const optionsError =
             !cancelled && !(e instanceof TeamOptCancelled)
-              ? runFailureOf(e)
+              ? loggedFailure(e)
               : undefined
           settle(shown, optionsError, false)
           return
@@ -518,11 +519,12 @@ export function useTeamOptRun(teamId: string) {
         if (cancelled || e instanceof TeamOptCancelled)
           setState(lastRun(database, teamId))
         else {
-          const failure = runFailureOf(e)
-          if (failure.type === 'broken') console.error(e)
+          const failure = loggedFailure(e)
+          endRun('failed', whyOf(failure))
           setState({ type: 'error', failure })
         }
       } finally {
+        endRun('stopped')
         stopFollowing()
         if (mine()) cancelRef.current = () => {}
       }
@@ -558,7 +560,10 @@ export function useTeamOptRun(teamId: string) {
           maxWorkers,
         },
         run.result
-      ).catch(() => undefined)
+      ).catch((error) => {
+        loggedFailure(error)
+        return undefined
+      })
       sessions.delete(key)
       sessions.set(key, {
         builds,
@@ -676,8 +681,7 @@ export function useTeamOptRun(teamId: string) {
           stop = worker.stop
           await worker.done
         } catch (error) {
-          if (!(error instanceof TeamOptWorkerUnavailable) || cancelled)
-            throw error
+          needsWorker(error, cancelled)
           await runTeamOpt(
             database,
             job,
@@ -695,7 +699,7 @@ export function useTeamOptRun(teamId: string) {
             rankingsComplete: rankedMembers.size === optimized.length,
           }
       } catch (error) {
-        if (!cancelled) optionsError = runFailureOf(error)
+        if (!cancelled) optionsError = loggedFailure(error)
       } finally {
         unfollow()
         if (active()) {

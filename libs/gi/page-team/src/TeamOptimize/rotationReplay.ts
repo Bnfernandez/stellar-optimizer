@@ -212,7 +212,8 @@ export function applySavedRotation(
   let result: WrittenRotation | undefined
   try {
     result = simulateWritten(playback.options)
-  } catch {
+  } catch (error) {
+    console.error(error)
     return false
   }
   return playback.apply(result)
@@ -235,7 +236,8 @@ export async function applySavedRotationAsync(
     result = settings.kqm
       ? (await previewRotation(playback.options, cancelled))?.result
       : await simulateWrittenAsync(playback.options, cancelled)
-  } catch {
+  } catch (error) {
+    console.error(error)
     return false
   }
   if (
