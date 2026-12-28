@@ -180,6 +180,16 @@ describe('a run’s progress within its steps', () => {
     }
   })
 
+  it('starts at the start, whatever room it has before the first step', () => {
+    for (const room of [0.25, 0.08]) {
+      const live = createLiveProgress(0, room)
+      const shown = [0, 100, 200, 300].map((now) => live(at(undefined), now))
+      expect(isRising(shown)).toBe(true)
+      // (0.3 s of getting ready: not much further than the start's own pace)
+      expect(shown[3]).toBeLessThan(0.05)
+    }
+  })
+
   it('follows a search’s combinations, each search of a step taking some of what is left', () => {
     const live = createLiveProgress(0)
     const shown = [

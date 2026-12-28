@@ -90,7 +90,8 @@ const START_PACE = 1500
 const FILL = 0.8
 /** How soon the line is where the run is (ms) */
 const CATCH_UP = 100
-/** The least a run is taken to be through when its length is told from it */
+/** The least a run is taken to have lasted (ms), and to be through, when its length is told from it */
+const LEAST_LASTED = START_PACE
 const LEAST_THROUGH = 0.05
 
 /**
@@ -110,7 +111,8 @@ export function createLiveProgress(startTime: number, startRoom = START_ROOM) {
     movedAt = now
     const behind = Math.max(0, through - shown)
     const left = 1 - through
-    const length = (now - startTime) / Math.max(LEAST_THROUGH, through)
+    const length =
+      Math.max(LEAST_LASTED, now - startTime) / Math.max(LEAST_THROUGH, through)
     // (past where the run is: slower by the fourth power of what is left over what there should be)
     const past = left / (1 - Math.max(shown, through))
     shown =
