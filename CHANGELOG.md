@@ -4,6 +4,23 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.133.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.133.0) (2026-12-28)
+
+### Improved
+
+- 7.4 beta 3: the Enlightened characters and the new polearms have the new beta's values and rules, with the latest descriptions in every language.
+- Imported teams and uploaded files are read more strictly: what doesn't belong in them is left out.
+- The screenshot scanner says which pictures it couldn't read.
+
+### Fixed
+
+- Builds that exactly reach a minimum, such as Energy Recharge, are no longer left out.
+- Uploading a file or importing a team no longer mixes up items, teams or builds saved in another database.
+- What you change right before closing the tab is saved, and one damaged entry no longer affects the rest.
+- Another tab's changes no longer reload the page while a search is running.
+- Copying, downloading or switching a database says so when it fails.
+- Cooldowns and durations on the Talents pages are no longer rounded to whole seconds.
+
 ## [v1.132.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.132.0) (2026-12-28)
 
 ### New
