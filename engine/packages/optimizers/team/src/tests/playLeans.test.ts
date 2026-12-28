@@ -53,7 +53,7 @@ describe('what a rotation gains by the stats its play reads', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('one stat of eight that matters is found by halves', () => {
+  it('one stat of eight that matters is found among them', () => {
     const { asked, gainWith } = playOf({ 5: (x) => 0.001 * x })
     const leans = measureLeans(
       Array.from({ length: 8 }, (_, k) => probe(k)),
@@ -62,7 +62,18 @@ describe('what a rotation gains by the stats its play reads', () => {
     expect(leans).toHaveLength(1)
     expect(leans[0].from).toEqual([[5, 1]])
     expect(leans[0].gains.map((x) => +x.toFixed(6))).toEqual([-0.002, 0, 0.002])
-    expect(asked.length).toBeLessThanOrEqual(14)
+    // (all of them, then each: most stats matter where one does)
+    expect(asked.map(({ stats }) => stats.length)).toEqual([
+      8,
+      8,
+      ...Array(16).fill(1),
+    ])
+  })
+
+  it('a stat alone is asked no more than once each way before it is asked closer', () => {
+    const { asked, gainWith } = playOf({ 0: (x) => 0.001 * x })
+    expect(measureLeans([probe(0)], gainWith)).toHaveLength(1)
+    expect(asked).toHaveLength(2)
   })
 
   it('a stat that matters much is asked closer, and counts from what the team has', () => {

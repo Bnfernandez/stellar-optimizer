@@ -70,8 +70,8 @@ export function probesOf<M extends string>(
 }
 
 /**
- * The stats a play answers to: all of them at once first, then half and half of those that show
- * something. `gainWith`: the log damage gained when each has `times` steps more.
+ * The stats a play answers to: all of them at once first, then each of them if that shows something
+ * (most of them do then). `gainWith`: the log damage gained when each has `times` steps more.
  */
 export function measureLeans<P extends PlayProbe>(
   probes: readonly P[],
@@ -79,34 +79,36 @@ export function measureLeans<P extends PlayProbe>(
 ): PlayLean[] {
   /** (a stat no piece worn gives cannot go lower) */
   const canFall = ({ at, step }: P) => at >= step / 2
-  const among = (list: readonly P[]): PlayLean[] => {
-    if (!list.length) return []
+  /** What the least and the most of these stats asked gain (none: next to nothing) */
+  const endsOf = (list: readonly P[]) => {
     const falling = list.filter(canFall)
     const low = falling.length ? gainWith(falling, -ENDS) : 0
     const high = gainWith(list, ENDS)
-    if (Math.abs(low) < LEAST && Math.abs(high) < LEAST) return []
-    if (list.length > 1) {
-      const half = Math.ceil(list.length / 2)
-      return [...among(list.slice(0, half)), ...among(list.slice(half))]
-    }
-    const [probe] = list
+    const most = Math.max(Math.abs(low), Math.abs(high))
+    return most < LEAST ? undefined : { low, high, most }
+  }
+  const all = probes.length ? endsOf(probes) : undefined
+  if (!all) return []
+  return probes.flatMap((probe) => {
+    const ends = probes.length > 1 ? endsOf([probe]) : all
+    if (!ends) return []
+    const { high, low, most } = ends
     const { from, at, step } = probe
-    if (Math.max(Math.abs(low), Math.abs(high)) < CLOSER)
-      return [{ from, at, step: ENDS * step, gains: [low, 0, high] }]
+    if (most < CLOSER)
+      return { from, at, step: ENDS * step, gains: [low, 0, high] }
     const raw = [
       low,
-      canFall(probe) ? gainWith(list, -1) : 0,
+      canFall(probe) ? gainWith([probe], -1) : 0,
       0,
-      gainWith(list, 1),
+      gainWith([probe], 1),
       high,
     ]
     // (a hit just in or out of a window by a little HP: told from the trend by its neighbours)
     const smooth = raw.map((x, i) =>
       i && i < raw.length - 1 ? (raw[i - 1] + 2 * x + raw[i + 1]) / 4 : x
     )
-    return [{ from, at, step, gains: smooth.map((x) => x - smooth[ENDS]) }]
-  }
-  return among(probes)
+    return { from, at, step, gains: smooth.map((x) => x - smooth[ENDS]) }
+  })
 }
 
 /** How much of its stat a lean's table goes over */
