@@ -1182,6 +1182,19 @@ describe('Xiao (Enlightened, 7.4 beta game files)', () => {
     expect(plunges('Xiao E W12 Q J LP J LP W1')).toBe(1)
   })
 
+  it('C1, Accord: ATK for 10 s from each Skill and Burst, as they give Feathered Fight', () => {
+    const atk = (members: CharacterKey[], cons: number) =>
+      play('Xiao E Q W12', members, { cons })
+        .buffWindows.filter((w) => w.path.join('.') === 'Xiao.c1Feathered')
+        .map((w) => [w.start, w.end])
+    expect(atk(['Xiao', 'Xianyun'], 1)).toEqual([
+      [0, 600],
+      [24, 624],
+    ])
+    expect(atk(['Xiao', 'Xianyun'], 0)).toEqual([])
+    expect(atk(['Xiao', 'Bennett'], 1)).toEqual([])
+  })
+
   it('A1: his plunge and Skill hits in Bane of All Evil add 5% steps (once every 0.1 s), up to 4', () => {
     const sim = play('Xiao Q E J LP J LP J LP J LP W1', ['Xiao'])
     const steps = sim.buffWindows
@@ -1206,8 +1219,7 @@ describe('Xiao (Enlightened, 7.4 beta game files)', () => {
     expect(c1.map((h) => [h.t, h.path[2]])).toEqual([[lp[0], '30']])
   })
 
-  it("C2: Bane of All Evil's HP drain is DMG he takes, a 25% CRIT DMG stack each drain (up to 3, all for 15 s from the last)", () => {
-    // (a player report: in game the drain gives him the stacks)
+  it("C2: Bane of All Evil's HP drain gives a CRIT DMG stack each time (up to 3, all for 15 s from the last)", () => {
     const sim = play('Xiao Q W2 J LP W25', ['Xiao'], { cons: { Xiao: 2 } })
     const q = sim.actions.find(
       (a) => a.characterKey === 'Xiao' && a.text === 'Q'

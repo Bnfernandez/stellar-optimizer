@@ -3,6 +3,18 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-28 16:30 +05:30 · pending · data/keymap: the CRIT DMG that counts on Stellar Swirl's Anemo part (`stellarswirlAnemo_critDMG_`) has its name, so it shows as a percentage
+- 2026-12-28 16:20 +05:30 · pending · data/stats: the 7.4 beta’s values as of 7.3.52 (Pingmo, Qingping, the Enlightened kits of Xiao, Zhongli, Ganyu, Keqing, Hu Tao and Shenhe)
+- 2026-12-28 16:20 +05:30 · pending · formulas: Accord needs two Enlightened characters, a Radiant Yang and a Profound Yin one among them, so Zhongli and Pingmo no longer have it alone; `canGrandAccord` is gone (the same as `accord` now)
+- 2026-12-28 16:20 +05:30 · pending · formulas: the 7.3.52 kits: Zhongli’s Burst takes Max HP by the other Liyue characters, Lithic Unity gives him and the active character C2’s DMG and C6’s CRIT DMG (no longer the Jade Shield), his Grand Accord gives Max HP; Xiao’s C1 ATK; Chongyun’s Grand Accord without the Skill’s field; Pingmo’s C2 gives everyone all that her Enlightenment passive does; Geo Contract’s DMG by Max HP, half again as much and Energy for a wielder from Liyue
+- 2026-12-28 16:20 +05:30 · pending · sim: the 7.3.52 kits: Planet Befall leaves Stone Steles, Lithic Unity is a buff that lasts as long as they stand, no second Skill charge at C1; Xiao’s C1 ATK; Hu Tao’s C1 at 3 stacks
+- 2026-12-28 16:20 +05:30 · pending · energy, team: Geo Contract’s Energy for a wielder from Liyue, as a shield is made, once every 18 s (`liyueShield`)
+- 2026-12-28 15:20 +05:30 · pending · calc/wr, optimizers/kqm: a stat filter's minimum is met by a sum that comes out a hair below it (`statFilterMinimum`): 120% + 51.8% counts as the 171.8% asked for, and builds right at a minimum are found
+- 2026-12-28 15:20 +05:30 · pending · calc/wr, optimizers/character: a constant of a formula is always written out as a number (`numberText`)
+- 2026-12-28 15:20 +05:30 · pending · model/db: imports share one path for artifacts and weapons (`GearDataManager`) and give what comes from another database new ids (importIds.ts): nothing here is replaced by something else with the same id, and what a file leaves out keeps its place
+- 2026-12-28 15:20 +05:30 · pending · model/db: teams, loadouts and optimization settings read from a file keep only the stats, attacks and filters the game has (bonusStats.ts, `isPathText`); an entry that can't be read no longer stops the ones after it (`entriesOf`)
+- 2026-12-28 15:20 +05:30 · pending · common/database: new entries get ids no other database has; what a tab was still saving when it closed is saved at the next start (storageJournal.ts); a damaged entry is set aside under `broken_<key>` instead of being lost (`setAside`)
+- 2026-12-28 15:20 +05:30 · pending · common/util: `BorrowManager` lets go of what it lent when its use fails; `fileTime` names a moment in local time for file names
 - 2026-12-28 15:14 +05:30 · 72c3899c · optimizers/team: a pick on a result that no build can follow (minimums, allowed sets, an empty slot, the settings) says which on the page, as a run does (`postedFailure`, `failureFrom`); it came as an error like any other. pickClient.test.ts
 - 2026-12-28 14:54 +05:30 · 24087bf4 · model/db: a saved team keeps the objects of the parts that didn't change (`TeamDataManager.setCached`), so what shows one part isn't drawn again for another; settings the app saves by itself (`initializeSettings`) no longer compare the team for an edit, and a team's settings are compared by their saved text
 - 2026-12-28 14:54 +05:30 · 24087bf4 · common/util: `keepSame`: new data with the old one's objects wherever they hold the same
