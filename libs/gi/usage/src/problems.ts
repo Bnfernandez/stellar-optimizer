@@ -3,6 +3,9 @@ import type { ProblemKind } from './names'
 import { cleanText, MAX_MESSAGE, MAX_STACK, stackFrames } from './post'
 import { countProblem, isAlso } from './visit'
 
+/** The page is about to go: its files stop loading, and what needs them fails */
+let isGoing = false
+
 /** Errors counted already, with their keys: one leaves several traces (logged, then a crash) */
 const counted = new WeakMap<Error, string>()
 
@@ -11,6 +14,8 @@ const HARMLESS = /^AbortError|ResizeObserver loop|^Script error\.?$/
 const NOT_LOADED =
   /dynamically imported module|Importing a module script failed|Unable to preload CSS/
 const MAX_FRAMES = 40
+/** A page that said it goes, and is still there after this long, stays (it only started a download) */
+const STAYS = 10_000
 
 const isError = (value: unknown): value is Error =>
   value instanceof Error || value instanceof DOMException
@@ -29,6 +34,7 @@ function report(
   values: unknown[],
   { place, components }: { place?: string; components?: string } = {}
 ) {
+  if (isGoing) return
   const error = values.find(isError)
   const known = error && counted.get(error)
   if (known) return isAlso(known, kind, components && placesOf(components))
@@ -88,6 +94,13 @@ const isForeign = (stack?: string) =>
  * files that did not load, and what the app caught and logged. Returns what ends it.
  */
 export function watchProblems(early: EarlyProblem[] = []) {
+  let stays: ReturnType<typeof setTimeout> | undefined
+  const goes = () => {
+    isGoing = true
+    clearTimeout(stays)
+    stays = setTimeout(() => (isGoing = false), STAYS)
+  }
+
   const safely =
     <T extends unknown[]>(watch: (...args: T) => void) =>
     (...args: T) => {
@@ -118,12 +131,15 @@ export function watchProblems(early: EarlyProblem[] = []) {
   const onRejection = safely((event: PromiseRejectionEvent) =>
     report('rejection', [event.reason])
   )
-  const onPreload = safely((event: Event) =>
+  const onPreload = safely((event: Event) => {
     report('load', [(event as Event & { payload?: unknown }).payload])
-  )
+    // (the app takes it on itself: it loads the page again)
+    queueMicrotask(() => event.defaultPrevented && goes())
+  })
   window.addEventListener('error', onError, true)
   window.addEventListener('unhandledrejection', onRejection)
   window.addEventListener('vite:preloadError', onPreload)
+  window.addEventListener('beforeunload', goes)
 
   const { error, warn } = console
   const logged = safely((values: unknown[], stack?: string) =>
@@ -149,6 +165,9 @@ export function watchProblems(early: EarlyProblem[] = []) {
     window.removeEventListener('error', onError, true)
     window.removeEventListener('unhandledrejection', onRejection)
     window.removeEventListener('vite:preloadError', onPreload)
+    window.removeEventListener('beforeunload', goes)
+    clearTimeout(stays)
+    isGoing = false
     Object.assign(console, { error, warn })
   }
 }

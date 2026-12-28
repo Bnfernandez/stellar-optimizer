@@ -209,6 +209,21 @@ describe('takes what a page tells', () => {
 })
 
 describe('errors', () => {
+  it('leaves out a file an ad blocker stopped, but none of the site’s', async () => {
+    const files = ['beacon.min.js', 'page', 'index-Ab_1-2.js', 'index-Ab12.css']
+    await send({
+      visit,
+      problems: files.map((file) => ({
+        kind: 'load',
+        message: `Did not load: ${file}`,
+      })),
+    })
+    expect(rows('SELECT message FROM problem ORDER BY message')).toEqual([
+      { message: 'Did not load: index-Ab12.css' },
+      { message: 'Did not load: index-Ab_1-2.js' },
+    ])
+  })
+
   it('keeps an error once for its build, and each visit it came in', async () => {
     await send({ visit, problems: [problem] })
     await send({

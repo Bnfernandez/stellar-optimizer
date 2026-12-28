@@ -26,10 +26,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const failScript = () => {
+const failScript = (src = app) => {
   const script = document.createElement('script')
   script.type = 'text/plain'
-  script.src = app
+  script.src = src
   document.head.append(script)
   script.dispatchEvent(new Event('error'))
   script.remove()
@@ -50,6 +50,15 @@ describe('the watch in the page’s head', () => {
     window.dispatchEvent(new Event('load'))
     window.dispatchEvent(new Event('pagehide'))
     vi.advanceTimersByTime(120_000)
+    expect(posts).toEqual([])
+    expect(window.__GO_EARLY__!.take()).toEqual([])
+  })
+
+  it('leaves out other sites’ scripts, which ad blockers stop', () => {
+    run()
+    failScript('https://static.cloudflareinsights.com/beacon.min.js')
+    window.dispatchEvent(new Event('load'))
+    vi.advanceTimersByTime(10_000)
     expect(posts).toEqual([])
     expect(window.__GO_EARLY__!.take()).toEqual([])
   })

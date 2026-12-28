@@ -181,11 +181,15 @@ const textOf = (value: unknown, max: number) =>
     ? cleanText(value.slice(0, 2 * max)).slice(0, max)
     : ''
 
+/** Not one of the site's files: an ad blocker stopped it, as it does Cloudflare's own counter */
+const BLOCKED = /^Did not load: (?![\w-]+\.(?:js|css)$)/
+
 function problemOf(value: unknown, build: string): Problem | undefined {
   if (!isRecord(value)) return undefined
   const [kind] = listed([value['kind']], KINDS)
   if (!kind) return undefined
   const message = textOf(value['message'], MAX_MESSAGE) || 'No message'
+  if (kind === 'load' && BLOCKED.test(message)) return undefined
   const stack = textOf(value['stack'], MAX_STACK)
   const memory = value['memory']
   return {

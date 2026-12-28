@@ -48,9 +48,11 @@ export function watchStart() {
     const { error, message, filename, lineno, colno } = event as ErrorEvent
     const { src, href } = event.target as HTMLScriptElement & HTMLLinkElement
     const file = src || (event.target === window ? '' : href)
-    if (message === undefined)
-      problems.push({ kind: 'load', value: `Did not load: ${file}` })
-    else
+    if (message === undefined) {
+      // (an ad blocker stops other sites')
+      if (file.indexOf(location.origin) === 0)
+        problems.push({ kind: 'load', value: `Did not load: ${file}` })
+    } else
       problems.push({
         kind: 'error',
         value: error || message,

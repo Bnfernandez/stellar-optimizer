@@ -192,6 +192,30 @@ describe('one error is told once', () => {
 })
 
 describe('left out', () => {
+  it('what fails since the page goes, but nothing once it stays', async () => {
+    window.dispatchEvent(new Event('beforeunload'))
+    rejected(errorAt(`error loading dynamically imported module: ${own}`))
+    reportProblem('crash', errorAt('e._result is undefined'))
+    expect(await told()).toEqual([])
+    await vi.advanceTimersByTimeAsync(10_000)
+    rejected(errorAt('boom'))
+    expect(await one()).toMatchObject({ kind: 'rejection' })
+  })
+
+  it('the crash after a missing file, when the app loads the page again', async () => {
+    const answer = (event: Event) => event.preventDefault()
+    window.addEventListener('vite:preloadError', answer)
+    window.dispatchEvent(
+      Object.assign(new Event('vite:preloadError', { cancelable: true }), {
+        payload: errorAt(`Failed to fetch dynamically imported module: ${own}`),
+      })
+    )
+    await Promise.resolve()
+    reportProblem('crash', errorAt("reading 'default'"))
+    window.removeEventListener('vite:preloadError', answer)
+    expect(await one()).toMatchObject({ kind: 'load' })
+  })
+
   it('what no change of the site can fix', async () => {
     const extension = 'chrome-extension://abc/inject.js'
     uncaught({ error: errorAt('boom', extension), message: 'boom' })
