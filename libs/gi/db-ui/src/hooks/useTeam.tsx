@@ -32,7 +32,13 @@ export function useTeam<T>(
       const team = teams.get(teamId)
       if (last?.team === team && last) return
       const { current } = picked
-      if (last && current && Object.is(current(last.team), current(team))) {
+      // (never of a deleted team: `pick` may count on it, and what shows it is about to go)
+      if (
+        last?.team &&
+        team &&
+        current &&
+        Object.is(current(last.team), current(team))
+      ) {
         // (the same for this `pick`: kept for the next one)
         last.team = team
         return

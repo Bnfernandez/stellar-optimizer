@@ -49,3 +49,41 @@ it('draws again only when the part of the team it reads changes', () => {
   rename('three')
   expect(result.current).toBe('three')
 })
+
+it('lets go of a deleted team that what it reads counts on', () => {
+  const { database, teamId } = replayTeam(['Bennett', 'Sucrose'], '')
+  const { result } = renderHook(
+    () => ({
+      team: useTeam(teamId),
+      // (gone from the page as soon as the team is)
+      members: useTeam(teamId, (team) => {
+        if (!team) throw new Error('No team')
+        return team.loadoutData
+      }),
+    }),
+    {
+      wrapper: function Page({ children }: { children: ReactNode }) {
+        return (
+          <DatabaseContext.Provider value={{ database } as never}>
+            <WhileThere teamId={teamId}>{children}</WhileThere>
+          </DatabaseContext.Provider>
+        )
+      },
+    }
+  )
+  expect(result.current.members).toHaveLength(4)
+  act(() => {
+    expect(() => database.teams.remove(teamId)).not.toThrow()
+  })
+  expect(database.teams.get(teamId)).toBeUndefined()
+})
+
+function WhileThere({
+  teamId,
+  children,
+}: {
+  teamId: string
+  children: ReactNode
+}) {
+  return useTeam(teamId) ? children : null
+}
