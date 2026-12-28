@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.131.5",
+    "date": "2026-12-28",
+    "fixed": [
+      "Deleting a team from its own page no longer ends in an error: you're back at your teams, with Undo.",
+      "Copying the text report of every hit says when it's copied, and saves a file when the browser doesn't allow it."
+    ]
+  },
+  {
     "version": "1.131.4",
     "date": "2026-12-28",
     "fixed": [

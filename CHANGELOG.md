@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.131.5](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.5) (2026-12-28)
+
+### Fixed
+
+- Deleting a team from its own page no longer ends in an error: you're back at your teams, with Undo.
+- Copying the text report of every hit says when it's copied, and saves a file when the browser doesn't allow it.
+
 ## [v1.131.4](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.4) (2026-12-28)
 
 ### Fixed
