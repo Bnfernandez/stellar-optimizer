@@ -15,7 +15,7 @@ import {
   range,
   shouldShowDevComponents,
 } from '@genshin-optimizer/common/util'
-import type { Processed } from '@genshin-optimizer/gi/art-scanner'
+import type { Processed, ScanningData } from '@genshin-optimizer/gi/art-scanner'
 import { ScanningQueue } from '@genshin-optimizer/gi/art-scanner'
 import { artifactAsset, imgAssets } from '@genshin-optimizer/gi/assets'
 import type {
@@ -140,14 +140,15 @@ function Editor({
 
   const [artifact, artifactDispatch] = useReducer(artifactReducer, undefined)
 
-  const [scanCounts, setScanCounts] = useState({
+  const [scanning, setScanning] = useState<ScanningData>({
     processedNum: 0,
     outstandingNum: 0,
     scanningNum: 0,
+    unreadable: [],
   })
-  const { processedNum } = scanCounts
+  const { processedNum } = scanning
   const queueTotal =
-    processedNum + scanCounts.outstandingNum + scanCounts.scanningNum
+    processedNum + scanning.outstandingNum + scanning.scanningNum
 
   const [scannedData, setScannedData] = useState(
     undefined as undefined | Omit<Processed, 'artifact'>
@@ -374,7 +375,7 @@ function Editor({
 
   // register callback to scanning queue
   useEffect(() => {
-    queue.callback = setScanCounts
+    queue.callback = setScanning
     return () => {
       queue.callback = () => {}
     }
@@ -633,7 +634,7 @@ function Editor({
             {allowUpload && !isEdit && (
               <ScreenshotScan
                 onFiles={uploadFiles}
-                counts={scanCounts}
+                queue={scanning}
                 scanned={scannedData}
                 onClear={() => queue.clearQueue()}
               />
