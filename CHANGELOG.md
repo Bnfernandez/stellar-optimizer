@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.5](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.5) (2026-12-29)
+
+### Improved
+
+- **Team optimize.** When your current builds show more damage than the result, it now says which minimum they miss, such as the Energy Recharge a member needs, right beside their DPS.
+
 ## [v2.0.4](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.4) (2026-12-28)
 
 ### Fixed

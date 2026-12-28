@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.5",
+    "date": "2026-12-29",
+    "improved": [
+      "**Team optimize.** When your current builds show more damage than the result, it now says which minimum they miss, such as the Energy Recharge a member needs, right beside their DPS."
+    ]
+  },
+  {
     "version": "2.0.4",
     "date": "2026-12-28",
     "fixed": [
