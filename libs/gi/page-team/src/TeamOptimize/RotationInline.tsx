@@ -156,7 +156,7 @@ export function RotationInline({
   }, [typed, writing])
   const { opener, timing, frameData } = settings
   const isKqm = !!kqm
-  const teamOpt = useTeam(teamId)?.teamOpt
+  const teamOpt = useTeam(teamId, (team) => team?.teamOpt)
   const tab = kqm ?? teamOpt
   // A draft can use explicit choices immediately. Inferred frequencies belong to the saved text.
   const calculator =

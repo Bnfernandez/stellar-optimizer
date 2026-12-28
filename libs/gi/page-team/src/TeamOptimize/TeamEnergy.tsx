@@ -35,7 +35,14 @@ import { useDatabase, useDBMeta, useTeam } from '@genshin-optimizer/gi/db-ui'
 import { giCtaSx } from '@genshin-optimizer/gi/theme'
 import CloseIcon from '@mui/icons-material/Close'
 import { Box, Button, Drawer, IconButton, Typography } from '@mui/material'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkedEnergy } from './automaticEnergy'
 import { energyPlayed, energyPlayKey, playEnergy } from './automaticEnergy'
@@ -126,7 +133,7 @@ function useTeamEnergyAuto(
     // (played before with the same inputs: that play at once)
     const seen = energyPlayed(database, teamId, playKey)
     if (seen) {
-      setWorked(seen)
+      startTransition(() => setWorked(seen))
       return
     }
     let cancelled = false
@@ -144,7 +151,7 @@ function useTeamEnergyAuto(
         },
         () => cancelled
       ).then((next) => {
-        if (next) setWorked(next)
+        if (next) startTransition(() => setWorked(next))
       })
     }, 0)
     return () => {
@@ -199,7 +206,9 @@ function useTeamEnergyAuto(
         .catch(() => undefined)
         .then((chances) => {
           if (!cancelled)
-            setCrit({ for: [timeline, gearVersion, critInputs], chances })
+            startTransition(() =>
+              setCrit({ for: [timeline, gearVersion, critInputs], chances })
+            )
         })
     }, 0)
     return () => {

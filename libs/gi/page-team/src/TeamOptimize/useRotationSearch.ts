@@ -27,6 +27,7 @@ import { useNumWorkers } from '@genshin-optimizer/gi/ui'
 import { countRun } from '@genshin-optimizer/gi/usage'
 import {
   type RefObject,
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -327,11 +328,14 @@ export function useRotationSearch({
     const token = { stopped: false, cancelled: false }
     memory.token = token
     memory.from = fromNow()
-    /** (one that a later search replaced says nothing more) */
+    /**
+     * (one that a later search replaced says nothing more; what one says never holds up what is
+     * pressed or typed meanwhile)
+     */
     const live =
       <T extends unknown[]>(tell: (...args: T) => void) =>
       (...args: T) => {
-        if (memory.token === token) tell(...args)
+        if (memory.token === token) startTransition(() => tell(...args))
       }
     setView(undefined)
     setEnded(undefined)
@@ -364,7 +368,9 @@ export function useRotationSearch({
       isStopped: () => token.stopped,
       isCancelled: () => token.cancelled,
       // (told to stop, it only finishes)
-      onStage: live((next) => token.stopped || setStage(next)),
+      onStage: live((next) => {
+        if (!token.stopped) setStage(next)
+      }),
       onStarted: live(() => setRun({ start: Date.now(), budget })),
       onView: live(setView),
       onTried: live(setRecent),

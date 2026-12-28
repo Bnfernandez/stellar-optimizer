@@ -2167,7 +2167,7 @@ function HeadPill({
 /** What Undo equip can put back now: everything, part of it (pieces moved since), or nothing */
 function useEquipUndo(teamId: string) {
   const database = useDatabase()
-  const undo = useTeam(teamId)?.equipmentUndo
+  const undo = useTeam(teamId, (team) => team?.equipmentUndo)
   const arts = useDataManagerValues(database.arts)
   const weapons = useDataManagerValues(database.weapons)
   const builds = useDataManagerValues(database.builds)
@@ -2265,7 +2265,7 @@ export function TeamEquipUndo({ teamId }: { teamId: string }) {
 export function RestoreTeamBuildsButton({ teamId }: { teamId: string }) {
   const { t } = useTranslation('page_team')
   const database = useDatabase()
-  const saved = useTeam(teamId)?.savedOptimization
+  const saved = useTeam(teamId, (team) => team?.savedOptimization)
   const [failed, setFailed] = useState(false)
   if (!saved) return null
   return (

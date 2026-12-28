@@ -1,3 +1,4 @@
+import { section } from '@genshin-optimizer/common/react-util'
 import {
   CardThemed,
   Fold,
@@ -99,6 +100,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { picturedGameMode } from '../Enemy/gameMode'
+import { whenIdle } from '../whenIdle'
 import { ComboRotations, ConsRotations } from './ConsRotations'
 import {
   type ConsPoint,
@@ -190,6 +192,12 @@ function cacheFor(subject: object): CachedInvestment {
   return hit
 }
 
+/** The state as it was when it holds the same: the page isn't drawn again for it */
+const unlessSame =
+  <T,>(next: T) =>
+  (last: T): T =>
+    JSON.stringify(last) === JSON.stringify(next) ? last : next
+
 export interface TeamInvestmentProps {
   teamId: string
   members: TeamOptMember[]
@@ -208,7 +216,7 @@ export interface TeamInvestmentProps {
  * signature weapon refinements, and optional conditional alternative rotations, streaming results live
  * from the parallel worker pool with zero layout shift.
  */
-export function TeamInvestment({
+export const TeamInvestment = section(function TeamInvestment({
   teamId,
   members,
   mode,
@@ -226,7 +234,7 @@ export function TeamInvestment({
   ])
   const database = useDatabase()
   const { gender } = useDBMeta()
-  const team = useTeam(teamId)
+  const rotDoc = useTeam(teamId, (team) => team?.rotationDocuments?.[mode])
   const names = useMemberNames(members)
 
   const kqmResult = mode === 'kqm' ? (result as KqmResult) : undefined
@@ -405,7 +413,6 @@ export function TeamInvestment({
   }, [teamKey, defaultIncluded])
 
   // Conditional alternative rotations (persisted per team and tab scope)
-  const rotDoc = team?.rotationDocuments?.[mode]
   const teamText = rotDoc?.UseAttacks === '1' ? '' : (rotDoc?.Text ?? '')
 
   const [rotationsOf, setRotationsOf] = useState<
@@ -422,12 +429,16 @@ export function TeamInvestment({
     ...cacheFor(result).last?.autoRotations,
   }))
   useEffect(() => {
-    setRotationsOf(
-      Object.fromEntries(
-        keys.map((k) => [k, readConsRotations(database, teamId, k, mode)])
+    startTransition(() => {
+      setRotationsOf(
+        unlessSame(
+          Object.fromEntries(
+            keys.map((k) => [k, readConsRotations(database, teamId, k, mode)])
+          )
+        )
       )
-    )
-    setCombosState(readComboRotations(database, teamId, mode))
+      setCombosState(unlessSame(readComboRotations(database, teamId, mode)))
+    })
   }, [database, teamId, mode, keys])
 
   const setRotations = (ck: CharacterKey, next: ConsRotationTexts) => {
@@ -528,6 +539,43 @@ export function TeamInvestment({
       }
     }
   }, [teamText, keys, baseConsMap, savedRotMeta, memberHintsMap, names])
+
+  // (each is a few simulations: one at a time when idle, never while the page is drawn)
+  const [unsuggested, setUnsuggested] = useState<{
+    of: typeof suggestionsFor
+    hints: ReadonlySet<string>
+  }>()
+  useEffect(() => {
+    const due = keys.flatMap((ck) =>
+      (memberHintsMap[ck] ?? [])
+        .filter(isAutoAdaptableHint)
+        .map((hint) => [ck, hint.cons] as const)
+    )
+    const hints = new Set<string>()
+    let cancel: (() => void) | undefined
+    const next = () => {
+      const hint = due.shift()
+      if (!hint) {
+        if (hints.size)
+          startTransition(() => setUnsuggested({ of: suggestionsFor, hints }))
+        return
+      }
+      const [ck, cons] = hint
+      if (!suggestionsFor(ck, cons).length) hints.add(ck + cons)
+      cancel = whenIdle(next, 2000)
+    }
+    if (due.length) cancel = whenIdle(next, 2000)
+    return () => cancel?.()
+  }, [suggestionsFor, keys, memberHintsMap])
+  const hasSuggestions = useCallback(
+    (ck: CharacterKey, hint: ConsRotationHint) =>
+      isAutoAdaptableHint(hint) &&
+      !(
+        unsuggested?.of === suggestionsFor &&
+        unsuggested.hints.has(ck + hint.cons)
+      ),
+    [unsuggested, suggestionsFor]
+  )
 
   const previewSimFor = useCallback(
     (ck: CharacterKey) => (cons: number, text: string) => {
@@ -773,7 +821,7 @@ export function TeamInvestment({
           hint.cons,
           baseCons[i]
         )
-        const hasSuggs = !!suggestionsFor(ck, hint.cons).length
+        const hasSuggs = hasSuggestions(ck, hint)
         const hasAuto = !!autoRotations[ck]?.[hint.cons]
         out.push({
           ...hint,
@@ -793,7 +841,7 @@ export function TeamInvestment({
     targetBudget,
     memberHintsMap,
     rotationsOf,
-    suggestionsFor,
+    hasSuggestions,
     autoRotations,
   ])
 
@@ -871,20 +919,21 @@ export function TeamInvestment({
 
   useEffect(() => {
     cancelRef.current()
-    setShare(undefined)
-    setRunning(false)
-    setProgress(undefined)
-    setError(undefined)
-    const store = cacheFor(result)
-    setAutoRotations({ ...store.last?.autoRotations })
-    const cached = store.last
-    setPlan(cached?.plan)
-    setPlanConfigKey(cached?.configKey)
-    if (cached?.plan) {
-      setSelectedBudget((b) =>
-        Math.max(1, Math.min(b, cached.plan.maxBudget || 1))
-      )
-    }
+    startTransition(() => {
+      setShare(undefined)
+      setRunning(false)
+      setProgress(undefined)
+      setError(undefined)
+      const cached = cacheFor(result).last
+      setAutoRotations(unlessSame({ ...cached?.autoRotations }))
+      setPlan(cached?.plan)
+      setPlanConfigKey(cached?.configKey)
+      if (cached?.plan) {
+        setSelectedBudget((b) =>
+          Math.max(1, Math.min(b, cached.plan.maxBudget || 1))
+        )
+      }
+    })
   }, [result])
 
   useEffect(() => {
@@ -2292,9 +2341,7 @@ export function TeamInvestment({
                   if (cur.text || cur.pinnedBase) return false
                   if (
                     autoAdapt &&
-                    (autoRotations[k]?.[h.cons] ||
-                      (isAutoAdaptableHint(h) &&
-                        !!suggestionsFor(k, h.cons).length))
+                    (autoRotations[k]?.[h.cons] || hasSuggestions(k, h))
                   )
                     return false
                   return true
@@ -3870,7 +3917,7 @@ export function TeamInvestment({
       )}
     </Panel>
   )
-}
+})
 
 /**
  * The team as portraits beside the idle card's headline: their constellation now; the members

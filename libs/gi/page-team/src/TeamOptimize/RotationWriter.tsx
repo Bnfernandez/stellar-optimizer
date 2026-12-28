@@ -1,6 +1,7 @@
 import {
   CardThemed,
   InfoTooltipInline,
+  ModalPresence,
   ModalWrapper,
 } from '@genshin-optimizer/common/ui'
 import {
@@ -83,7 +84,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { AttackEditor } from './AttackEditor'
@@ -180,6 +180,7 @@ import {
   type,
 } from './ui'
 import { energyShownSim } from './useEnergyTimeline'
+import { useFollowed } from './useFollowed'
 import type { SetTeamOpt, TeamOptUpdate } from './useTeamOpt'
 import { kqmRotationView, sortedJson, useTeamOpt } from './useTeamOpt'
 import { useWriterPreview } from './useWriterPreview'
@@ -599,7 +600,7 @@ type WriterOpenStore = ReturnType<typeof writerOpenStore>
 
 /** Whether the writer is open (drawn again when it opens or closes, not the page around it) */
 export function useWriterOpen(writer: Pick<RotationWriterHandle, 'openStore'>) {
-  return useSyncExternalStore(writer.openStore.subscribe, writer.openStore.get)
+  return useFollowed(writer.openStore.subscribe, writer.openStore.get)
 }
 
 /** `useRotationWriter`'s search: its window, drawn from the rotation being written while it is open */
@@ -629,15 +630,19 @@ function WriterHost({
   Parameters<typeof WriterModal>[0],
   'onClose' | 'takeOpener' | 'takeGcsim'
 >) {
-  const open = useSyncExternalStore(store.subscribe, store.get)
-  return open ? (
-    <WriterModal
-      {...props}
-      takeOpener={store.takeOpener}
-      takeGcsim={store.takeGcsim}
-      onClose={store.close}
-    />
-  ) : null
+  const open = useFollowed(store.subscribe, store.get)
+  return (
+    <ModalPresence open={open}>
+      {() => (
+        <WriterModal
+          {...props}
+          takeOpener={store.takeOpener}
+          takeGcsim={store.takeGcsim}
+          onClose={store.close}
+        />
+      )}
+    </ModalPresence>
+  )
 }
 
 // Coalesce keystrokes before sending a new full play and energy replay.
@@ -1855,25 +1860,28 @@ function WriterModal({
                     constellations={ownTeam.constellations}
                   />
                 )}
-                {searching &&
-                  search?.({
-                    text,
-                    names,
-                    setRotation: ({ text, opener }) => {
-                      setText(text)
-                      setOpenerText(opener?.text ?? '')
-                      setOpenerShown(!!opener)
-                      setTiming(openerTiming(timing, opener))
-                    },
-                    setTiming,
-                    saved: {
-                      opener: openerShown ? openerText : '',
-                      timing,
-                      frameData,
-                    },
-                    onClose: () => setSearching(false),
-                    closeWriter: onClose,
-                  })}
+                <ModalPresence open={searching}>
+                  {() =>
+                    search?.({
+                      text,
+                      names,
+                      setRotation: ({ text, opener }) => {
+                        setText(text)
+                        setOpenerText(opener?.text ?? '')
+                        setOpenerShown(!!opener)
+                        setTiming(openerTiming(timing, opener))
+                      },
+                      setTiming,
+                      saved: {
+                        opener: openerShown ? openerText : '',
+                        timing,
+                        frameData,
+                      },
+                      onClose: () => setSearching(false),
+                      closeWriter: onClose,
+                    })
+                  }
+                </ModalPresence>
                 {gcsim && (
                   <GcsimImportDialog
                     names={names}

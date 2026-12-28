@@ -130,7 +130,7 @@ export function RunDialog({
   const database = useDatabase()
   const { gender } = useDBMeta()
   // (the set effects the rotation times in a run: their switches play no part)
-  const timed = useTimedSetEffects(teamId, teamOpt, open ? 'now' : 'never')
+  const timed = useTimedSetEffects(teamId, teamOpt, open)
   const artifacts = useDataManagerValues(database.arts)
   const configEntries = useDataManagerEntries(database.optConfigs)
   const inventoryWeapons = useDataManagerValues(database.weapons)

@@ -2,7 +2,7 @@ import { countUse } from '@genshin-optimizer/gi/usage'
 import UndoRoundedIcon from '@mui/icons-material/UndoRounded'
 import { Button, Portal } from '@mui/material'
 import type { ReactNode } from 'react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Toast } from './Toast'
 
@@ -21,7 +21,10 @@ let nextId = 1
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
 
-/** A toast with Undo at the foot of the page, wherever it was asked for (one at a time) */
+/**
+ * A toast with Undo at the foot of the page, wherever it was asked for (one at a time). In a
+ * transition it shows once what it changes does
+ */
 export function showUndoToast(value: Omit<UndoNotice, 'id'>) {
   notice = { ...value, id: nextId++ }
   emit()
@@ -56,11 +59,12 @@ const typing = (target: EventTarget | null) =>
  */
 export function UndoToastHost() {
   const { t } = useTranslation('ui')
-  const current = useSyncExternalStore(
-    subscribe,
-    () => notice,
-    () => undefined
-  )
+  const [current, setCurrent] = useState(notice)
+  useEffect(() => {
+    const look = () => setCurrent(notice)
+    look()
+    return subscribe(look)
+  }, [])
   useEffect(() => {
     if (!current) return
     const onKey = (e: KeyboardEvent) => {

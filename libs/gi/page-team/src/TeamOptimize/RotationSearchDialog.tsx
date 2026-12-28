@@ -58,8 +58,8 @@ import { useTeamOpt } from './useTeamOpt'
 const SHOWN = 25
 
 export interface RotationSearchActions {
-  /** Makes a rotation the tab's own; true once the tab has it */
-  onUse: (used: UsedRotation) => Promise<boolean>
+  /** Makes a rotation the tab's own, `onUsed` with what it changes on the page; false: it can't */
+  onUse: (used: UsedRotation, onUsed: () => void) => Promise<boolean>
   /** Opens a rotation in the writer */
   onWrite: (rotation: RotationPlayed) => void
 }
@@ -134,13 +134,14 @@ function SearchDialog({
       let isUsed = false
       let failure: RunFailure | undefined
       try {
-        isUsed = await latest.current.onUse(used)
+        isUsed = await latest.current.onUse(used, () => {
+          if (isShown.current) latest.current.onClose()
+        })
       } catch (error) {
         console.error(error)
         failure = runFailureOf(error)
       }
-      if (!isShown.current) return
-      if (isUsed) return latest.current.onClose()
+      if (isUsed || !isShown.current) return
       setUsing(undefined)
       setNotUsed({ failure })
     },

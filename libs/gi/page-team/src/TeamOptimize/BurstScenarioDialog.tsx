@@ -39,8 +39,8 @@ import { useBurstScenarios } from './useBurstScenarios'
 import { useTeamOpt } from './useTeamOpt'
 
 export interface BurstScenarioActions {
-  /** Makes a plan the tab's own, with its builds; true once the tab has it */
-  onUse: (used: UsedBurstPlan) => Promise<boolean>
+  /** Makes a plan the tab's own, with its builds, `onUsed` with what it changes on the page; false: it can't */
+  onUse: (used: UsedBurstPlan, onUsed: () => void) => Promise<boolean>
 }
 
 const dpsText = (dps: number) => formatRateFull(dps, 1)
@@ -172,13 +172,14 @@ function ScenarioDialog({ onClose, onUse, ...input }: ScenarioDialogProps) {
     let isUsed = false
     let failure: RunFailure | undefined
     try {
-      isUsed = await onUse(used)
+      isUsed = await onUse(used, () => {
+        if (isShown.current) onClose()
+      })
     } catch (error) {
       console.error(error)
       failure = runFailureOf(error)
     }
-    if (!isShown.current) return
-    if (isUsed) return onClose()
+    if (isUsed || !isShown.current) return
     setUsing(false)
     setNotUsed({ failure })
   }

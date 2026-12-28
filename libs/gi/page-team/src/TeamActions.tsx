@@ -54,8 +54,11 @@ export function TeamActions({
   const { t } = useTranslation('page_team')
   const navigate = useNavigate()
   const database = useDatabase()
-  const team = useTeam(teamId)!
-  const noChars = team.loadoutData.every((id) => !id)
+  const name = useTeam(teamId, (team) => team?.name) ?? ''
+  const noChars = useTeam(
+    teamId,
+    (team) => !team?.loadoutData.some((datum) => datum)
+  )
   const [showDel, onShowDel, onHideDel] = useBoolState()
   const [showGcsim, onShowGcsim, onHideGcsim] = useBoolState()
   const [showBuilds, onShowBuilds, onHideBuilds] = useBoolState()
@@ -89,7 +92,7 @@ export function TeamActions({
     )
   }
   const saveFile = (json = exported()) =>
-    downloadJson(`stellar-team-${fileSlug(team.name)}.json`, json)
+    downloadJson(`stellar-team-${fileSlug(name)}.json`, json)
   const copy = async () => {
     closeMenus()
     const json = exported()

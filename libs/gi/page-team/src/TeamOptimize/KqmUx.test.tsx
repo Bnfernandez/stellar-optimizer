@@ -85,7 +85,8 @@ vi.mock('@genshin-optimizer/gi/db-ui', () => ({
   useDatabase: () => mocks.database,
   useDBMeta: () => ({ gender: 'F' }),
   // (no team: the setup's enemy shows nothing)
-  useTeam: () => undefined,
+  useTeam: (_: string, pick?: (team: undefined) => unknown) =>
+    pick?.(undefined),
 }))
 vi.mock('@genshin-optimizer/gi/db', () => ({
   defaultTeamOptKqm: { refinement4: 5, refinement5: 1 },
