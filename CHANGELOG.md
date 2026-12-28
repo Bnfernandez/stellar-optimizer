@@ -4,6 +4,22 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v1.132.0](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.132.0) (2026-12-28)
+
+### New
+
+- The whole site is now translated into all 14 languages, with the game's own terms: Team optimize, KQM Theorycrafting, rotations, Energy, share pictures and Settings. Pick yours in Settings; if a text reads wrong, tell us with the Feedback button.
+
+### Improved
+
+- Attack names, simulator messages and exported hit reports are in your language too.
+- On phones, long buttons and constellation rotations are no longer cut off.
+
+### Fixed
+
+- Browsers set to Chinese now get the Chinese texts.
+- Turkish has the names and descriptions of Stygian Onslaught bosses.
+
 ## [v1.131.5](https://github.com/s-naveen/stellar-optimizer/releases/tag/v1.131.5) (2026-12-28)
 
 ### Fixed
