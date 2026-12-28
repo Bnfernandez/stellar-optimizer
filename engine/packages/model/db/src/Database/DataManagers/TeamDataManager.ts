@@ -450,7 +450,7 @@ export class TeamDataManager extends DataManager<
     return !!(team?.versionOf && this.get(team.versionOf) && !team.showInTeams)
   }
   new(value: Partial<Team> = {}): string {
-    const id = `team_${crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')}`
+    const id = this.generateKey()
     return this.set(id, value) ? id : ''
   }
   override clear(): void {
@@ -585,25 +585,8 @@ export class TeamDataManager extends DataManager<
     const teams = go[this.dataKey]
     if (Array.isArray(teams)) go[this.dataKey] = teams.map(packTeamAttacks)
   }
-  override importGOOD(good: IGOOD & IGO, result: ImportResult): void {
-    result.teams.beforeImport = this.entries.length
-
-    const teams = good[this.dataKey]
-    if (teams && Array.isArray(teams)) {
-      result.teams.import = teams.length
-    }
-
-    super.importGOOD(good, result)
-  }
-  override async importGOODAsync(
-    good: IGOOD & IGO,
-    result: ImportResult,
-    onStep?: (done: number, total: number) => Promise<void> | void
-  ): Promise<void> {
-    result.teams.beforeImport = this.entries.length
-    const teams = good[this.dataKey]
-    if (teams && Array.isArray(teams)) result.teams.import = teams.length
-    await super.importGOODAsync(good, result, onStep)
+  protected override importCounter(result: ImportResult) {
+    return result.teams
   }
 
   getActiveTeamChar(teamId: string) {
