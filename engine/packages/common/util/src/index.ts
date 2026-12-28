@@ -34,6 +34,7 @@ export {
   deletePropPath,
   extraneousObjKeys,
   getObjectKeysRecursive,
+  keepSame,
   layeredAssignment,
   missingObjKeys,
   ObjNotMatchError,
