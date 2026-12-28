@@ -3,7 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
-- 2026-12-28 16:39 +05:30 · pending · optimizers/team: gear can be tried on a result (and its options ranked) whose team misses the minimums or set rules set since: without rounds (`maxRounds` 0) nothing is searched, so nothing stops it as a run without a result; the figures say who is below
+- 2026-12-28 16:39 +05:30 · ad400b64 · optimizers/team: gear can be tried on a result (and its options ranked) whose team misses the minimums or set rules set since: without rounds (`maxRounds` 0) nothing is searched, so nothing stops it as a run without a result; the figures say who is below
 - 2026-12-28 16:30 +05:30 · 504976cb · data/keymap: the CRIT DMG that counts on Stellar Swirl's Anemo part (`stellarswirlAnemo_critDMG_`) has its name, so it shows as a percentage
 - 2026-12-28 16:20 +05:30 · d053f83f · data/stats: the 7.4 beta’s values as of 7.3.52 (Pingmo, Qingping, the Enlightened kits of Xiao, Zhongli, Ganyu, Keqing, Hu Tao and Shenhe)
 - 2026-12-28 16:20 +05:30 · d053f83f · formulas: Accord needs two Enlightened characters, a Radiant Yang and a Profound Yin one among them, so Zhongli and Pingmo no longer have it alone; `canGrandAccord` is gone (the same as `accord` now)
