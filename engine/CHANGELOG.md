@@ -3,7 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
-- 2026-12-28 21:10 +05:30 · pending · team, optimizers/team, optimizers/kqm, optimizers/rotation, model/db: rotations counted from a fight's start say their pace (`rotationPace`: the first's length, that of the ones after it, and those ones' field times and waits) beside the average, which the DPS, the ER calculator and the searches keep; `writtenWaits` counts the ones after the first; `InvestResult` moved to investmentResult.ts
+- 2026-12-28 21:10 +05:30 · 82603b7b · team, optimizers/team, optimizers/kqm, optimizers/rotation, model/db: rotations counted from a fight's start say their pace (`rotationPace`: the first's length, that of the ones after it, and those ones' field times and waits) beside the average, which the DPS, the ER calculator and the searches keep; `writtenWaits` counts the ones after the first; `InvestResult` moved to investmentResult.ts
 - 2026-12-28 18:20 +05:30 · 4b7b52f9 · calc/wr, optimizers/character: generated code writes a long sum or product in pieces of 200 (`MAX_OPERANDS`), from the left, so with the same value bit for bit: Safari can't compile one of thousands in a worker ("Out of memory")
 - 2026-12-28 16:39 +05:30 · ad400b64 · optimizers/team: gear can be tried on a result (and its options ranked) whose team misses the minimums or set rules set since: without rounds (`maxRounds` 0) nothing is searched, so nothing stops it as a run without a result; the figures say who is below
 - 2026-12-28 16:30 +05:30 · d053f83f · data/keymap: the CRIT DMG that counts on Stellar Swirl's Anemo part (`stellarswirlAnemo_critDMG_`) has its name, so it shows as a percentage
