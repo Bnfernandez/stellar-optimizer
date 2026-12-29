@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.0.9",
+    "date": "2026-12-29",
+    "improved": [
+      "**Top builds.** The ranking after Team optimize now misses hardly any of the best alternatives: it tries far more combinations of weapons and artifact sets across the team, and gives every member its best artifacts in each of them. For some teams, ranking takes a little longer."
+    ],
+    "fixed": [
+      "Top builds no longer lists the same weapons and sets twice."
+    ]
+  },
+  {
     "version": "2.0.8",
     "date": "2026-12-29",
     "fixed": [

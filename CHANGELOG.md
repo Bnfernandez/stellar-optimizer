@@ -4,6 +4,16 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.9](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.9) (2026-12-29)
+
+### Improved
+
+- **Top builds.** The ranking after Team optimize now misses hardly any of the best alternatives: it tries far more combinations of weapons and artifact sets across the team, and gives every member its best artifacts in each of them. For some teams, ranking takes a little longer.
+
+### Fixed
+
+- Top builds no longer lists the same weapons and sets twice.
+
 ## [v2.0.8](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.8) (2026-12-29)
 
 ### Fixed
