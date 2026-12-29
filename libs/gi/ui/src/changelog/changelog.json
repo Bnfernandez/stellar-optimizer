@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.19",
+    "date": "2026-12-29",
+    "improved": [
+      "**7.4 beta 3.** The Enlightened characters and both new bosses of the next Stygian Onslaught season now follow the timings and values of the beta's game files. A team saved before shows it once you use Replace rotation in Write rotation."
+    ]
+  },
+  {
     "version": "2.0.18",
     "date": "2026-12-29",
     "fixed": [
