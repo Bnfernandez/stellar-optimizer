@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.16",
+    "date": "2026-12-29",
+    "improved": [
+      "**Top builds.** Ranking your team's weapons and artifact sets after Team optimize takes about a third less time, and half as long for some teams, with the same best teams found."
+    ]
+  },
+  {
     "version": "2.0.15",
     "date": "2026-12-29"
   },
