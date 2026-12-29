@@ -11,6 +11,8 @@ import { currentBuild } from './updateCheck'
  * the page's head, which a dev server's page has not, knows where they go
  */
 export function startCounting() {
+  if (typeof location !== 'undefined' && location.pathname.startsWith('/stellar/'))
+    return
   const early = (globalThis as { __GO_EARLY__?: Early }).__GO_EARLY__
   const problems = early?.take()
   if (!early?.url) return

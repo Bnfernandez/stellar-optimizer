@@ -53,6 +53,7 @@ import ErrorBoundary from './ErrorBoundary'
 import { FeedbackButton } from './Feedback'
 import Footer from './Footer'
 import Header from './Header'
+import { JarvisSyncHost } from './jarvisBridge'
 import type { AheadPage } from './PagesAhead'
 import { PagesAhead } from './PagesAhead'
 import { isMetered, useRunFiles } from './runFiles'
@@ -524,6 +525,7 @@ function Content() {
     >
       <PageTitle />
       <Header anchor="back-to-top-anchor" />
+      <JarvisSyncHost />
       <UpdateBanner />
       {/* Main content */}
       <Box display="flex" justifyContent="center" alignItems="flex-start">

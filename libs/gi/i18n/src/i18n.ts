@@ -44,6 +44,19 @@ const isHomeRoute =
 
 addEnglishFallback(i18n)
 
+if (
+  typeof localStorage !== 'undefined' &&
+  typeof location !== 'undefined' &&
+  location.pathname.startsWith('/stellar/') &&
+  !localStorage.getItem('i18nextLng')
+) {
+  try {
+    localStorage.setItem('i18nextLng', 'fr')
+  } catch {
+    // Stockage bloqué : on laisse la détection par défaut
+  }
+}
+
 const languageDetector = new LanguageDetector()
 const detect = languageDetector.detect.bind(languageDetector)
 languageDetector.detect = (order) =>

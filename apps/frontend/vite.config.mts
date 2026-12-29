@@ -54,6 +54,8 @@ const beta = readBetaContent(resolve(__dirname, 'beta-content.json'))
  * The default build is the beta site (gi-beta73.github.io), with everything.
  */
 const released = process.env.GO_RELEASED === '1'
+/** Build intégré à Jarvis Home (/stellar/) : sans analytics ni pages SEO externes. */
+const jarvisBuild = process.env.JARVIS_BUILD === '1'
 
 /**
  * Loading/validating the database needs ~50 kB of the ~1 MB game data file (allStat_gen.json).
@@ -495,19 +497,20 @@ export default defineConfig(({ command }) => ({
     buildVersionPlugin(),
     earlyWatchPlugin(),
     importAgainPlugin(),
-    cloudflareWebAnalyticsPlugin(siteHost),
+    !jarvisBuild && cloudflareWebAnalyticsPlugin(siteHost),
     // static landing pages (/<name>-optimizer/, /optimizers/), sitemap.xml and robots.txt
-    seoPagesPlugin({
-      siteUrl: `https://${siteHost}/`,
-      publicSiteUrl: `https://${PUBLIC_HOST}/`,
-      siteName: 'Stellar Optimizer',
-      bodyEndHtml: `<script>${cfBeacon(siteHost)}</script>`,
-      upcoming: new Set(beta.characters),
-      // the released-only build: no beta characters' pages, no beta weapons or sets in rankings
-      exclude: released
-        ? new Set([...beta.characters, ...beta.weapons, ...beta.artifactSets])
-        : undefined,
-    }),
+    !jarvisBuild &&
+      seoPagesPlugin({
+        siteUrl: `https://${siteHost}/`,
+        publicSiteUrl: `https://${PUBLIC_HOST}/`,
+        siteName: 'Stellar Optimizer',
+        bodyEndHtml: `<script>${cfBeacon(siteHost)}</script>`,
+        upcoming: new Set(beta.characters),
+        // the released-only build: no beta characters' pages, no beta weapons or sets in rankings
+        exclude: released
+          ? new Set([...beta.characters, ...beta.weapons, ...beta.artifactSets])
+          : undefined,
+      }),
     react(),
     nxViteTsPaths(),
     // Nx executor for vite does not support `assets` prop for copying files.

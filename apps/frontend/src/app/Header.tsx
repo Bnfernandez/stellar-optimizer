@@ -59,6 +59,7 @@ import { BetaBadge } from './BetaSiteLink'
 import { openFeedback } from './Feedback'
 import goLogo from './go_logo.svg'
 import { HolidayCap } from './HolidayCap'
+import { JarvisHeaderButtons } from './jarvisBridge'
 import { LogoOrbit } from './LogoOrbit'
 
 type NavEntry = {
@@ -564,6 +565,7 @@ const DesktopHeader = memo(function DesktopHeader({
           <NavItem key={entry.value} entry={entry} showLabel={showLabels} />
         ))}
         <Box sx={{ flexGrow: 1 }} />
+        <JarvisHeaderButtons />
         <SettingsMenu showLabel={showLabels} />
       </Toolbar>
     </AppBar>
@@ -606,6 +608,7 @@ const MobileHeader = memo(function MobileHeader({
             <Box sx={{ px: 1, py: 1.5 }}>
               <Brand onClick={toggle} />
             </Box>
+            <JarvisHeaderButtons block onNavigate={toggle} />
             {[...primaryNav, ...secondaryNav, settingsNav].map((entry) => (
               <NavItem
                 key={entry.value}
@@ -649,6 +652,7 @@ const MobileHeader = memo(function MobileHeader({
           <Brand compact />
           <BetaBadge />
           <Box flexGrow={1} />
+          <JarvisHeaderButtons compact />
           <IconButton
             aria-label={t('openMenu')}
             onClick={toggle}

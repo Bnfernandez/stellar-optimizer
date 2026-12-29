@@ -10,6 +10,7 @@ import { currentBuild } from './updateCheck'
 const KEEP_LOCAL_KEYS = new Set([
   'GONewTabDetection',
   'i18nextLng',
+  'jarvis_good_synced_date',
   'stellar-notrack',
   'stellar-usage',
   'stellar-usage-url',
