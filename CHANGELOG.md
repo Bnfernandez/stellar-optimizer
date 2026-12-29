@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.8](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.8) (2026-12-29)
+
+### Fixed
+
+- **Team builds picture.** Every character's face is now in view, instead of being cut off at the edge for some.
+
 ## [v2.0.7](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.7) (2026-12-29)
 
 ### Improved
