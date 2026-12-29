@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.0.12",
+    "date": "2026-12-29",
+    "fixed": [
+      "**Blocked browser data.** The site now opens in browsers that block saved data, and tells you that nothing will be kept, instead of stopping at \"Your data could not be opened\".",
+      "**Slow starts.** When the browser takes long to open your data, the site now goes on by itself once they are there, without a reload.",
+      "**iPhones and iPads in Lockdown Mode.** Uploading a database file works again."
+    ]
+  },
+  {
     "version": "2.0.11",
     "date": "2026-12-29",
     "improved": [

@@ -4,6 +4,14 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.12](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.12) (2026-12-29)
+
+### Fixed
+
+- **Blocked browser data.** The site now opens in browsers that block saved data, and tells you that nothing will be kept, instead of stopping at "Your data could not be opened".
+- **Slow starts.** When the browser takes long to open your data, the site now goes on by itself once they are there, without a reload.
+- **iPhones and iPads in Lockdown Mode.** Uploading a database file works again.
+
 ## [v2.0.11](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.11) (2026-12-29)
 
 ### Improved
