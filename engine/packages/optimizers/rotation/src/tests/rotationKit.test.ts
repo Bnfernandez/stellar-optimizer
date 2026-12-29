@@ -87,6 +87,29 @@ describe('a turn with a Skill whenever it is ready again', () => {
   })
 })
 
+describe('a held Skill', () => {
+  const triedAgain = (main: CharacterKey) => {
+    const members = ([main, 'Bennett'] as const).map((characterKey) => ({
+      characterKey,
+      name: characterKey,
+    }))
+    return startRotations(rotationParts(members, main))
+      .flat()
+      .map((steps) => steps.at(-2)!.words.join(' '))
+      .filter((turn) => turn.includes('hE?'))
+  }
+
+  it('is tried again after every hit or two of a turn: its team may fill it sooner', () => {
+    expect(triedAgain('Kinich')).toEqual(
+      expect.arrayContaining(['E 13[N1 hE?]', 'E 8[N2 hE?]'])
+    )
+  })
+
+  it('…not that of a kit without one', () => {
+    expect(triedAgain('HuTao')).toEqual([])
+  })
+})
+
 describe('the turns of a main DPS with a constellation', () => {
   it('are those it makes room for, and as other ways to play the same start those without it', () => {
     const starts = (constellation: number) =>

@@ -51,8 +51,8 @@ export type { RotationChange } from './rotationDiversity'
 export {
   burstModeOf,
   planKey,
-  plansFirst,
   rotationChanges,
+  shapesFirst,
 } from './rotationDiversity'
 export type { RotationEditKinds } from './rotationEdits'
 export { allRotationEdits, mainMember } from './rotationEdits'
