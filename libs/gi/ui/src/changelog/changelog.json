@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.0.17",
+    "date": "2026-12-29",
+    "fixed": [
+      "**Energy Recharge.** What a team needs now counts the Energy that an artifact set takes from its wearer, and KQM Theorycrafting ranks such sets by the Energy Recharge they ask for.",
+      "**Rotation damage.** Some hits that follow a Charged Attack, and some buffs that build up with each hit, now come at the moment they do in the game. A team saved before shows it once you use Replace rotation in Write rotation."
+    ]
+  },
+  {
     "version": "2.0.16",
     "date": "2026-12-29",
     "improved": [

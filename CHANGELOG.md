@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.17](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.17) (2026-12-29)
+
+### Fixed
+
+- **Energy Recharge.** What a team needs now counts the Energy that an artifact set takes from its wearer, and KQM Theorycrafting ranks such sets by the Energy Recharge they ask for.
+- **Rotation damage.** Some hits that follow a Charged Attack, and some buffs that build up with each hit, now come at the moment they do in the game. A team saved before shows it once you use Replace rotation in Write rotation.
+
 ## [v2.0.16](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.16) (2026-12-29)
 
 ### Improved
