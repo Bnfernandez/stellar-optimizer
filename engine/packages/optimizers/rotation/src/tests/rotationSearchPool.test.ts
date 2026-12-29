@@ -12,6 +12,19 @@ import {
 } from '../rotationSearchPool'
 import type { RotationSearchSetup } from '../rotationSearchScore'
 
+const kqm = vi.hoisted(() => ({
+  isRunning: false,
+  followers: new Set<() => void>(),
+}))
+vi.mock('@genshin-optimizer/engine/optimizers/kqm', async (original) => ({
+  ...(await original<object>()),
+  isKqmRunning: () => kqm.isRunning,
+  followKqmRuns: (listener: () => void) => {
+    kqm.followers.add(listener)
+    return () => kqm.followers.delete(listener)
+  },
+}))
+
 /** A worker whose plays end when the test says so */
 class HeldWorker {
   static made: HeldWorker[] = []
@@ -93,6 +106,32 @@ describe('the threads a rotation search plays with', () => {
     expect(busy()).toHaveLength(2)
     for (const worker of busy()) worker.end()
     await vi.waitFor(() => expect(ended).toEqual([1, 2, 3, 4, 5]))
+  })
+
+  it('leaves two thirds to a KQM run or another search, and takes them back', async () => {
+    const ended = play(9)
+    expect(busy()).toHaveLength(3)
+    kqm.isRunning = true
+    for (const tell of kqm.followers) tell()
+    expect(pool.threads()).toBe(1)
+    for (const worker of busy()) worker.end()
+    await vi.waitFor(() => expect(ended).toHaveLength(3))
+    expect(alive()).toHaveLength(1)
+    // (what the search itself asks for meanwhile gives it no more)
+    pool.limit()
+    expect(alive()).toHaveLength(1)
+    kqm.isRunning = false
+    for (const tell of kqm.followers) tell()
+    expect(busy()).toHaveLength(3)
+
+    const other = rotationSearchPool(
+      new ArtCharDatabase(1, new SandboxStorage()),
+      3
+    )
+    expect([pool.threads(), other.threads()]).toEqual([1, 1])
+    other.release()
+    expect(pool.threads()).toBe(3)
+    expect(kqm.followers.size).toBe(1)
   })
 
   it('goes on with the others when a worker fails, and here when all of them did', async () => {

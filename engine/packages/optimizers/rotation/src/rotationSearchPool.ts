@@ -8,6 +8,8 @@ import {
 } from '@genshin-optimizer/common/util'
 import type { KqmResult } from '@genshin-optimizer/engine/optimizers/kqm'
 import {
+  followKqmRuns,
+  isKqmRunning,
   kqmSimGear,
   kqmTeamOverrides,
   releaseKqmBuilders,
@@ -170,8 +172,16 @@ export interface RotationSearchPool {
   release: () => void
 }
 
+/** The pools of the page's searches, told when one more starts or ends */
+const pools = new Set<() => void>()
+const tellPools = () => {
+  for (const adapt of pools) adapt()
+}
+
 /**
- * The workers that play a search's rotations (the database copied once), till `release` ends them
+ * The workers that play a search's rotations (the database copied once), till `release` ends them.
+ * Beside another search or a KQM run it has a third of them: Chrome gives the page and all its
+ * workers 4 GB together, whatever the device has.
  */
 export function rotationSearchPool(
   database: ArtCharDatabase,
@@ -184,6 +194,9 @@ export function rotationSearchPool(
   let most = threads
   /** The workers left over end instead of waiting */
   let lean = false
+  /** What `limit` asked for */
+  let limited = threads
+  let letsGo = false
   const queue: Run[] = []
 
   const cancelRun = (run: Run) => run.done(run.plays.map(() => undefined))
@@ -373,6 +386,17 @@ export function rotationSearchPool(
     if (lean) trim()
     dispatch()
   }
+  const adapt = () => {
+    const isShared = pools.size > 1 || isKqmRunning()
+    most = isShared ? Math.min(limited, Math.ceil(threads / 3)) : limited
+    lean = letsGo || isShared
+    if (lean) trim()
+    if (queue.length) start()
+    dispatch()
+  }
+  pools.add(adapt)
+  const unfollow = followKqmRuns(adapt)
+  tellPools()
   const playing = () => (broken ? 1 : Math.min(most, slots.length || threads))
 
   return {
@@ -417,15 +441,15 @@ export function rotationSearchPool(
       }
     },
     limit: (count = threads, letGo = false) => {
-      most = Math.max(0, Math.min(threads, count))
-      lean = letGo
-      if (lean) trim()
-      if (queue.length) start()
-      dispatch()
+      limited = Math.max(0, Math.min(threads, count))
+      letsGo = letGo
+      adapt()
     },
     threads: playing,
     release: () => {
       released = true
+      unfollow()
+      if (pools.delete(adapt)) tellPools()
       clearTimeout(again)
       asked?.terminate()
       if (broken && missing)
