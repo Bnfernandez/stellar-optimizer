@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.0.20",
+    "date": "2026-12-29",
+    "fixed": [
+      "**Weak connections.** When the connection drops while a page opens, the site now waits up to half a minute for it to come back, instead of staying empty. A run whose parts do not arrive goes on by itself more often.",
+      "**Memory.** Searching rotations takes less memory while a KQM run goes on beside it, and for a week after the tab has closed during a run, so the browser is less likely to close it.",
+      "**Full disk.** The site now tells you when your device is out of space and your changes are not being saved."
+    ]
+  },
+  {
     "version": "2.0.19",
     "date": "2026-12-29",
     "improved": [

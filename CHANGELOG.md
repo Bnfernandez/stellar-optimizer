@@ -4,6 +4,14 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.20](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.20) (2026-12-29)
+
+### Fixed
+
+- **Weak connections.** When the connection drops while a page opens, the site now waits up to half a minute for it to come back, instead of staying empty. A run whose parts do not arrive goes on by itself more often.
+- **Memory.** Searching rotations takes less memory while a KQM run goes on beside it, and for a week after the tab has closed during a run, so the browser is less likely to close it.
+- **Full disk.** The site now tells you when your device is out of space and your changes are not being saved.
+
 ## [v2.0.19](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.19) (2026-12-29)
 
 ### Improved
