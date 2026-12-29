@@ -9,7 +9,7 @@ export interface SearchProblem {
   /** The requirements a build must meet (not floors on the objective) */
   constraints: readonly { value: OptNode; min: number }[]
   /** An artifact's stats as the solver sees them */
-  values: (art: ICachedArtifact) => Record<string, number>
+  values: (art: ICachedArtifact) => Readonly<Record<string, number>>
   /** Whether a build keeps to the member's set rules */
   allowed?: (arts: readonly Pick<ICachedArtifact, 'setKey'>[]) => boolean
 }
