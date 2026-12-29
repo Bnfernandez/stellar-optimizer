@@ -1,4 +1,5 @@
 import { optimizerGpuSupported } from '@genshin-optimizer/gi/solver'
+import { mergeTerms } from '@genshin-optimizer/gi/wr'
 import { fastSearch } from './fastSearch'
 import { provenBest } from './proof'
 import type { SearchProblem, SeedBuild } from './searchProblem'
@@ -22,6 +23,20 @@ function knownAbove(entry: ReturnType<SolveMemo['get']>, floor: number) {
 const tooMany = ({ arts, background }: TeamOptSolveInput) => {
   const most = background ? SWEPT_BUILDS_BG : SWEPT_BUILDS
   return buildsOf(arts) > (optimizerGpuSupported() ? most : SWEPT_BUILDS_CPU)
+}
+
+/** The problem in fewer operations: they take longer to find than a fast search takes with it as it is */
+const merged = (problem: SearchProblem): SearchProblem => {
+  const { objective, constraints } = problem
+  const [damage, ...values] = mergeTerms([
+    objective,
+    ...constraints.map((c) => c.value),
+  ])
+  return {
+    ...problem,
+    objective: damage,
+    constraints: constraints.map((c, i) => ({ ...c, value: values[i] })),
+  }
 }
 
 /**
@@ -68,7 +83,7 @@ export function createTeamSolver(solveRaw: TeamOptSolver): TeamOptSolver {
       if (best !== undefined) return best ?? undefined
     }
     const start = await fastSearch(problem, floor)
-    const proven = await provenBest(problem, floor, start)
+    const proven = await provenBest(merged(problem), floor, start)
     if (proven) return keep(proven.best ? answerOf(proven.best) : null)
     const seed = start?.feasible && start.value >= floor ? start : undefined
     if (tooMany(input)) {
