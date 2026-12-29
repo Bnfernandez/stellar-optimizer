@@ -1060,12 +1060,12 @@ function GOUploadAction({
   const optionsRef = useRef(options)
   optionsRef.current = options
   const mountedRef = useRef(true)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
       mountedRef.current = false
-    },
-    []
-  )
+    }
+  }, [])
 
   const replaceDB = useCallback(async () => {
     if (!latestImport || committing) return
