@@ -415,12 +415,30 @@ describe('an error', () => {
   it('is no death in the first seconds, when a reload can say nothing either', async () => {
     load()
     countPage('home')
+    await pass(700)
+    // (Firefox: the page is kept as it has loaded)
+    window.dispatchEvent(new Event('pageshow'))
+    await pass(1300)
+    die()
+    load('reload')
     await pass(2000)
     die()
     load('reload')
     await pass(2000)
     hide()
     expect(posts.some(({ problems }) => problems)).toBe(false)
+  })
+
+  it('is a death with nothing running, once the page was there for some seconds', async () => {
+    load()
+    countPage('home')
+    await pass(6000)
+    die()
+    load('reload')
+    await pass(2000)
+    expect(last().problems).toMatchObject([
+      { kind: 'died', message: 'The tab died with nothing running, on home' },
+    ])
   })
 
   it('is no death when the computer was off for long', async () => {
