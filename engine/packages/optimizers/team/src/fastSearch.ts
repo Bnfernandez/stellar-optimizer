@@ -43,7 +43,7 @@ const CAREFUL: Reach = {
  * A build is tried while its bound is within this of the best one's log damage: the logarithm is
  * not quite concave, so a bound can fall a little short
  */
-const MARGIN = 0.001
+const MARGIN = 0.002
 /** The set plans are ranked again once the best build's log damage grew by this, this many times */
 const RANK_GAIN = 0.005
 const MAX_RANKS = 4

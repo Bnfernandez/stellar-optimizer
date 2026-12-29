@@ -151,15 +151,22 @@ describe('fast search', () => {
     }
   })
 
-  it('finds the best of builds of several kinds that are worth more together than the slopes say', async () => {
+  it.each([
+    { shares: [3, 2200, 16, 1.5], from: 1, to: 24 },
+    { shares: [1, 1500, 12, 1], from: 100, to: 111 },
+  ])('finds the best of builds of several kinds that are worth more together than the slopes say, by $shares', async ({
+    shares: [byAtk, byEnergy, byEm, byDamage],
+    from,
+    to,
+  }) => {
     // (hits that scale with different stats: the logarithm of their sum bends up between them)
     const alike = sum(
-      prod(3, atk),
-      prod(2200, energy),
-      prod(16, r('em')),
-      prod(1.5, damage)
+      prod(byAtk, atk),
+      prod(byEnergy, energy),
+      prod(byEm, r('em')),
+      prod(byDamage, damage)
     )
-    for (let seed = 1; seed <= 24; seed++) {
+    for (let seed = from; seed <= to; seed++) {
       const problem = problemOf(inventory(seed, 7), [], { objective: alike })
       const found = (await fastSearch(problem, undefined, true))!
       expect(found.value).toBeCloseTo(bestOf(problem).best, 6)
