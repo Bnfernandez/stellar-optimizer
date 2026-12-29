@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { fastSearch } from '../fastSearch'
 import type { SearchProblem } from '../searchProblem'
 import { setPlans } from '../setPlans'
-import { meetsSetRules } from '../setRules'
+import type { SetRules } from '../setRules'
+import { rulesOfPieces, setRuleOf } from '../setRules'
 import type { Art } from './searchProblems'
 import {
   bestOf,
@@ -66,9 +67,9 @@ describe('fast search', () => {
         sets.filter((s) => s !== noblesse).map((s) => [s, [2, 4]])
       ),
       [noblesse]: [2],
-    } as Parameters<typeof meetsSetRules>[1]
+    } as Parameters<typeof setRuleOf>[1]
     const problem = problemOf(arts, [], {
-      allowed: (build) => meetsSetRules(build, exclusion),
+      rules: (setKeys) => setRuleOf(setKeys, exclusion),
     })
     const { best, met } = bestOf(problem)
     expect(met).toBeGreaterThan(0)
@@ -240,8 +241,9 @@ describe('fast search', () => {
       choice?: string
     ): SearchProblem => ({
       ...problem,
-      allowed: (build) =>
-        choice ? choiceOf(build) === choice : choiceOf(build) !== undefined,
+      rules: rulesOfPieces((build) =>
+        choice ? choiceOf(build) === choice : choiceOf(build) !== undefined
+      ),
     })
 
     it.each([
@@ -331,23 +333,25 @@ describe('fast search', () => {
     })
 
     it('looks only at the set bonuses the rules leave', () => {
-      const plansFor = (allowed: SearchProblem['allowed']) =>
+      const plansFor = (rules: SetRules) =>
         setPlans({
           setKeys: sets,
           slotsWith: sets.map(() => new Set(allArtifactSlotKeys.keys())),
           counts: () => true,
           valuesOf: ({ a, n, b }) => [a + 10 * n + 100 * b],
-          allowed,
+          allowed: rules(sets),
         }).map(({ a, n, b }) => [sets[a], n, ...(b < 0 ? [] : [sets[b]])])
       // (2 of a set and any other pieces: 2 more of it are the plan with 4)
-      expect(plansFor((build) => fourOf(build) === blizzard)).toEqual([
-        [blizzard, 4],
-      ])
       expect(
-        plansFor((build) => pairOf(build) === `${troupe},${emblem}`)
+        plansFor(rulesOfPieces((build) => fourOf(build) === blizzard))
+      ).toEqual([[blizzard, 4]])
+      expect(
+        plansFor(
+          rulesOfPieces((build) => pairOf(build) === `${troupe},${emblem}`)
+        )
       ).toEqual([[troupe, 2, emblem]])
-      const with4Only = plansFor((build) =>
-        meetsSetRules(build, { [emblem]: [2] })
+      const with4Only = plansFor((setKeys) =>
+        setRuleOf(setKeys, { [emblem]: [2] })
       )
       expect(with4Only).toContainEqual([emblem, 4])
       expect(with4Only).not.toContainEqual([emblem, 2])

@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-29 10:00 +05:30 · pending · optimizers/team: a search asks set rules by the sets’ numbers (`SetRules`, `setRuleOf`), without a list of pieces for each build
 - 2026-12-29 09:59 +05:30 · pending · optimizers/team: a member’s formulas are put together (`mergeTerms`) for the proof only, which asks them often enough to pay for it
 - 2026-12-29 09:58 +05:30 · pending · optimizers/team: an artifact’s stats are read once for all searches (`teamOptArtValues`). artValues.test.ts
 - 2026-12-29 01:15 +05:30 · pending · optimizers/team: a ranking's searches take the careful fast search's build without the proof that it is the best (`TeamOptSolveInput.unproven`); a pick by hand still proves its own. teamSolver.test.ts

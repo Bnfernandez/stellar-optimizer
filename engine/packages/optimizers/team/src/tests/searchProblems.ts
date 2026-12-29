@@ -30,6 +30,8 @@ export const [gladiators, troupe, noblesse, emblem, blizzard] = sets
 export const r = (key: string) => dynRead(key)
 
 export type Art = ICachedArtifact & { stats: Record<string, number> }
+export const setOf = ({ setKey }: Pick<ICachedArtifact, 'setKey'>) =>
+  (sets as readonly ArtifactSetKey[]).indexOf(setKey)
 
 export function random(seed: number) {
   return () => {
@@ -116,12 +118,7 @@ export const problemOf = (
 })
 
 /** The best of every build (that meets the requirements and set rules), and how many do */
-export function bestOf({
-  arts,
-  objective,
-  constraints,
-  allowed,
-}: SearchProblem) {
+export function bestOf({ arts, objective, constraints, rules }: SearchProblem) {
   const bySlot = allArtifactSlotKeys
     .map((slot) => arts.filter((a) => a.slotKey === slot) as Art[])
     .filter((slot) => slot.length)
@@ -131,6 +128,7 @@ export function bestOf({
     (read) => read.path[1],
     bySlot.length
   )
+  const allowed = rules?.(sets)
   let best = Number.NEGATIVE_INFINITY
   let met = 0
   const go = (i: number, build: Art[]) => {
@@ -142,7 +140,7 @@ export function bestOf({
       build.map((a) => ({ values: a.stats })) as never
     )
     if (constraints.some((c, j) => !(reached[j] >= c.min))) return
-    if (allowed && !allowed(build)) return
+    if (allowed && !allowed(build.map(setOf))) return
     met++
     best = Math.max(best, value)
   }

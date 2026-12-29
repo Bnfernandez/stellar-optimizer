@@ -5,7 +5,6 @@ import type { ArtifactSetKey, CharacterKey } from '@genshin-optimizer/gi/consts'
 import type { ICachedArtifact, ICachedWeapon } from '@genshin-optimizer/gi/db'
 import { yieldTask } from '@genshin-optimizer/gi/solver'
 import { constant, dynRead, greaterEq, sum } from '@genshin-optimizer/gi/wr'
-import { teamOptArtValues } from './evaluate'
 import { fastSearch } from './fastSearch'
 import { nextBuilds, wearsSetsOf } from './nextBuilds'
 import { likelyPool } from './prefilter'
@@ -14,10 +13,11 @@ import { answerOf } from './searchProblem'
 import type { SessionRequest } from './session'
 import {
   fourPieceSet,
-  meetsSetRules,
+  rulesOfPieces,
   wearablePairs,
   wearableSets,
 } from './setRules'
+import { searchProblemOf } from './solvePrepare'
 import type {
   TeamOptOption,
   TeamOptPick,
@@ -231,17 +231,21 @@ export function createSessionSearch(
     }
     return { problem, input }
   }
-  const fastProblem = (
+  /** A search for the builds that `wears` takes */
+  const problemWearing = (
     input: TeamOptSolveInput,
-    wears?: (build: WornSets) => boolean
-  ): SearchProblem => ({
-    arts: input.arts,
-    objective: input.objective,
-    constraints: input.constraints,
-    values: (art) => teamOptArtValues(art, mainStatAssumptionLevel),
-    allowed: (build) =>
-      (!wears || wears(build)) && meetsSetRules(build, input.exclusion),
-  })
+    wears: (build: WornSets) => boolean
+  ): SearchProblem => {
+    const problem = searchProblemOf(input)
+    return {
+      ...problem,
+      rules: (setKeys) => {
+        const isWorn = rulesOfPieces(wears)(setKeys)
+        const keeps = problem.rules?.(setKeys)
+        return (sets) => isWorn(sets) && (!keeps || keeps(sets))
+      },
+    }
+  }
   /**
    * The best build of each of the best `count` choices of sets (`choiceOf` a build, if it is one),
    * over every piece, in one search
@@ -251,7 +255,10 @@ export function createSessionSearch(
     choiceOf: (build: WornSets) => T | undefined,
     count: number
   ) => {
-    const problem = fastProblem(input, (build) => choiceOf(build) !== undefined)
+    const problem = problemWearing(
+      input,
+      (build) => choiceOf(build) !== undefined
+    )
     // (of a single one, the others would be builds seen on the way)
     const best = count
       ? await fastSearch(problem, undefined, true, Math.max(count, 2))
@@ -265,7 +272,7 @@ export function createSessionSearch(
   const shortlist = (key: string, input: TeamOptSolveInput) => {
     let keeping = kept.get(key)
     if (!keeping) {
-      keeping = likelyPool(fastProblem(input))
+      keeping = likelyPool(searchProblemOf(input))
       kept.set(key, keeping)
       if (kept.size > 32) kept.delete(kept.keys().next().value!)
       keeping.catch(() => {
@@ -304,7 +311,7 @@ export function createSessionSearch(
     )
       return { problem, found: undefined }
     const near = await fastSearch(
-      fastProblem(input, (build) =>
+      problemWearing(input, (build) =>
         required.every(
           (key) => build.filter((art) => art.setKey === key).length >= min
         )
@@ -498,7 +505,7 @@ export function createSessionSearch(
     if (!base) return []
     const own = artsIn(s, member.characterKey)
     const builds = await nextBuilds(
-      fastProblem(base.input, wearsSetsOf(own)),
+      problemWearing(base.input, wearsSetsOf(own)),
       own,
       SAME_SET_RANKS,
       cancelled

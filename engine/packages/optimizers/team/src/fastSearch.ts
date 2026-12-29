@@ -149,7 +149,7 @@ export async function fastSearch(
   careful = false,
   wanted = 1
 ): Promise<(SeedBuild & { others: SeedBuild[] }) | undefined> {
-  const { arts, constraints, objective, allowed } = problem
+  const { arts, constraints, objective } = problem
   if (!arts.length) return undefined
   const reach = careful ? CAREFUL : DRAFT
   const pace = pacer()
@@ -166,6 +166,7 @@ export async function fastSearch(
   const needs = mins.length
   const setKeys = [...new Set<string>(arts.map((a) => a.setKey))]
   const setColumns = setKeys.map(columnOf)
+  const allowed = problem.rules?.(setKeys)
   const { pieces, slots, sets, stats, from } = readPieces(
     problem,
     width,
@@ -228,10 +229,7 @@ export async function fastSearch(
     for (let c = 0; c < needs; c++)
       scored.miss += missOf(values[c + 1], mins[c])
     if (than && !better(scored, than.scored)) return than
-    if (
-      allowed &&
-      !allowed(build.map((i) => pieces[i]).filter((a) => a !== undefined))
-    ) {
+    if (allowed && !allowed(build.map((i) => sets[i]))) {
       scored.miss += OUTSIDE_RULES
       if (than && !better(scored, than.scored)) return than
     }

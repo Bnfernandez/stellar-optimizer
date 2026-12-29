@@ -1,6 +1,7 @@
 import type { ICachedArtifact } from '@genshin-optimizer/gi/db'
 import { yieldTask } from '@genshin-optimizer/gi/solver'
 import type { OptNode } from '@genshin-optimizer/gi/wr'
+import type { SetRules } from './setRules'
 
 /** One member's search, as the fast search and the pre-filter read it */
 export interface SearchProblem {
@@ -10,8 +11,8 @@ export interface SearchProblem {
   constraints: readonly { value: OptNode; min: number }[]
   /** An artifact's stats as the solver sees them */
   values: (art: ICachedArtifact) => Readonly<Record<string, number>>
-  /** Whether a build keeps to the member's set rules */
-  allowed?: (arts: readonly Pick<ICachedArtifact, 'setKey'>[]) => boolean
+  /** The member's set rules */
+  rules?: SetRules
 }
 
 /** A build found fast: one artifact per slot that has any */
