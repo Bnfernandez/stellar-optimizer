@@ -63,6 +63,8 @@ export interface UsageOptions {
   /** The page of the address: also one that fails before it shows */
   page: () => PageName
   isTranslated: () => boolean
+  /** The tab died during these runs, before this page */
+  onDied?: (running: RunName[]) => void
 }
 
 interface Open {
@@ -289,6 +291,7 @@ function resume() {
   show()
   // (none in a page's first seconds, `page` not kept yet: some browsers reload it then without a word)
   if (!kept.isShown || !kept.page || now - kept.at > DIED_WITHIN) return
+  if (kept.running.length) options!.onDied?.(kept.running)
   countProblem(
     {
       kind: 'died',

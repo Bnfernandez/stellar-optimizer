@@ -15,8 +15,8 @@ import type { ArtCharDatabase, TeamOpt } from '@genshin-optimizer/gi/db'
 import { compareTeamKqm, optimizeTeamKqm } from './kqm'
 import {
   type KqmReplaySetup,
-  kqmBuildThreads,
   kqmBuildWorkers,
+  kqmPoolSize,
 } from './kqmBuildPool'
 import { type KqmMeasuredEnergy, withMeasuredEnergy } from './kqmEnergy'
 import type { KqmQuickRun } from './kqmQuickRun'
@@ -243,7 +243,7 @@ const requestOf = (
       ...(rotation && { rotation: setup as KqmReplaySetup }),
     },
     snapshot,
-    buildThreads: kqmBuildThreads(),
+    buildThreads: kqmPoolSize(),
   }
 }
 
