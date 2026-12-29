@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-29 00:15 +05:30 · pending · common/util, optimizers/team, optimizers/kqm: a run's worker that says nothing for 20 s gets a second one beside it (`steadyWorker` with `saysReady`), and the first to answer does the run: after a deploy its file sometimes never came while others did, and a longer wait did not help. The run goes on on the page after 60 s (`WORKER_START_MS`), it was 90. steadyWorker.test.ts
 - 2026-12-28 23:20 +05:30 · 899ea1f3 · common/util, optimizers/rotation, optimizers/kqm, optimizers/character: Safari counts as a device with 4 GB (`deviceMemoryGb`), which it doesn't say: a search there played while it found builds, took over 4 GB with 8 cores, and Safari closed the tab. It takes 2.2 GB now and tries as many rotations. deviceMemory.test.ts
 - 2026-12-28 22:50 +05:30 · 46c6ac1a · model/db: an artifact whose slot is changed while a character wears it moves to that slot, and what was worn there comes off; it stayed in the old one as well, so two flowers counted at once. A saved build no longer gives an artifact in a slot it isn't for (`getLoadoutArtifacts`). ArtifactDataManager.test.ts
 - 2026-12-28 22:50 +05:30 · 899ea1f3 · common/util, optimizers/team, optimizers/kqm: a worker has 90 s to start (`WORKER_START_MS`), it was 30: on a slow line its file takes longer, and the page then did all the work. A pick's worker has started once it says so, not once it has the result open. pickClient.test.ts
