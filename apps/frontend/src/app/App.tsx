@@ -200,11 +200,11 @@ const menuPages: readonly AheadPage[] = [
   {
     path: '/characters',
     pattern: '/characters/*',
-    load: PageCharacters.preload,
+    load: PageCharacters.ahead,
   },
-  { path: '/teams', load: PageTeams.preload },
-  { path: '/artifacts', load: PageArtifacts.preload },
-  { path: '/weapons', load: PageWeapons.preload },
+  { path: '/teams', load: PageTeams.ahead },
+  { path: '/artifacts', load: PageArtifacts.ahead },
+  { path: '/weapons', load: PageWeapons.ahead },
   { path: '/' },
 ]
 /** With little memory (GB), only the page on screen is kept */
@@ -227,7 +227,7 @@ function usePrefetchPages() {
       const page = queue.shift()
       if (!page) return
       page
-        .preload()
+        .ahead()
         .catch(() => undefined)
         .finally(() => {
           cancelIdle = whenIdle(next)
