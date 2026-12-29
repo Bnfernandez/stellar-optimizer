@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.10",
+    "date": "2026-12-29",
+    "improved": [
+      "**Search rotations.** Finds better rotations for teams that need a lot of Energy Recharge: it now knows what that costs with the artifacts you own."
+    ]
+  },
+  {
     "version": "2.0.9",
     "date": "2026-12-29",
     "improved": [

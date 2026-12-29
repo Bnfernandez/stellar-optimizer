@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.10](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.10) (2026-12-29)
+
+### Improved
+
+- **Search rotations.** Finds better rotations for teams that need a lot of Energy Recharge: it now knows what that costs with the artifacts you own.
+
 ## [v2.0.9](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.9) (2026-12-29)
 
 ### Improved
