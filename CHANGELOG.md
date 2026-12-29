@@ -4,6 +4,17 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.11](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.11) (2026-12-29)
+
+### Improved
+
+- **Export team on the KQM tab.** The team file and the gcsim config can now carry the KQM builds you see there, and the gcsim window lets you choose between Team optimize and KQM.
+
+### Fixed
+
+- **Archaic Petra.** Picking up a Crystallize shard now takes a dash, which the timeline shows and the rotation's length counts. It cost nothing before, so the set looked better than it is. Write PU in a rotation to say yourself where a shard is picked up.
+- The help for PU in the rotation writer is right in every language.
+
 ## [v2.0.10](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.10) (2026-12-29)
 
 ### Improved

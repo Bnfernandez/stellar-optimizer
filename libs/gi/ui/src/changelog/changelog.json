@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.0.11",
+    "date": "2026-12-29",
+    "improved": [
+      "**Export team on the KQM tab.** The team file and the gcsim config can now carry the KQM builds you see there, and the gcsim window lets you choose between Team optimize and KQM."
+    ],
+    "fixed": [
+      "**Archaic Petra.** Picking up a Crystallize shard now takes a dash, which the timeline shows and the rotation's length counts. It cost nothing before, so the set looked better than it is. Write PU in a rotation to say yourself where a shard is picked up.",
+      "The help for PU in the rotation writer is right in every language."
+    ]
+  },
+  {
     "version": "2.0.10",
     "date": "2026-12-29",
     "improved": [
