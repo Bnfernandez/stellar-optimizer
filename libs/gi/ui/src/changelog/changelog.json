@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.0.13",
+    "date": "2026-12-29",
+    "improved": [
+      "**Search rotations.** Finds better rotations, and starting it again gives a similar result more often. It now tries many more combos for the main DPS, and goes on with rotations where the main DPS comes in once, twice or more often side by side."
+    ]
+  },
+  {
     "version": "2.0.12",
     "date": "2026-12-29",
     "fixed": [

@@ -4,6 +4,12 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.13](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.13) (2026-12-29)
+
+### Improved
+
+- **Search rotations.** Finds better rotations, and starting it again gives a similar result more often. It now tries many more combos for the main DPS, and goes on with rotations where the main DPS comes in once, twice or more often side by side.
+
 ## [v2.0.12](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.12) (2026-12-29)
 
 ### Fixed
