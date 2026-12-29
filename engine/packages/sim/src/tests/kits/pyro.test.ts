@@ -98,6 +98,16 @@ describe("Arlecchino's Charged Attack cancelled before it hits (a player request
       sim.hits.find((h) => h.label === 'N1')!.t
     )
   })
+
+  it('left to hit, its Bloodfire lands 50 frames of her clock after the pickup, behind that hit', () => {
+    const sim = run('Arlecchino E W6 CA W2', 2)
+    const ca = sim.actions.find((a) => a.text === 'CA')!
+    const at = (label: string) =>
+      sim.hits.filter((h) => h.label === label).map((h) => h.t - ca.start)
+    expect(at('Charged Attack')).toEqual([37])
+    // (12 to the pickup, 50 more, 5 of the hit's own pause)
+    expect(at('Balemoon Bloodfire (C2)')).toEqual([67])
+  })
 })
 
 describe('Bennett', () => {
