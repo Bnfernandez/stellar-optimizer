@@ -66,6 +66,8 @@ const found = (value: number, feasible = true, careful = value) =>
       value: carefully ? careful : value,
       feasible,
       others: [],
+      cutShort: false,
+      impossible: false,
     }))
 
 beforeEach(() => {

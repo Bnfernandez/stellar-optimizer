@@ -523,8 +523,7 @@ export function createSessionSearch(
     s: TeamState,
     member: TeamOptMember,
     weapon: ICachedWeapon,
-    unmetNow: ReadonlySet<string>,
-    cancelled: () => boolean
+    unmetNow: ReadonlySet<string>
   ): Promise<TeamOptOption[]> => {
     const base = searchInput(s, member, weapon, BACKGROUND)
     if (!base) return []
@@ -532,8 +531,7 @@ export function createSessionSearch(
     const builds = await nextBuilds(
       wearing(searchProblemOf(base.input), wearsSetsOf(own)),
       own,
-      SAME_SET_RANKS,
-      cancelled
+      SAME_SET_RANKS
     )
     return builds.flatMap(
       (build) =>
@@ -650,7 +648,7 @@ export function createSessionSearch(
       ;(await making)?.destroy()
     }
     if (cancelled()) return undefined
-    const sameSets = await rankSameSets(s, member, weapon, unmetNow, cancelled)
+    const sameSets = await rankSameSets(s, member, weapon, unmetNow)
     if (cancelled()) return undefined
     return {
       best,
