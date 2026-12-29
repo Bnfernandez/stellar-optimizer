@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.14](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.14) (2026-12-29)
+
+### Fixed
+
+- **Weak connections.** The page no longer reloads by itself when something it was loading in the background does not arrive, and texts that did not arrive are loaded again instead of staying as codes.
+- **Team optimize results.** A saved result whose artifacts have changed since no longer counts two artifacts in the same slot: the one that is gone is shown as missing.
+
 ## [v2.0.13](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.13) (2026-12-29)
 
 ### Improved

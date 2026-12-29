@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.0.14",
+    "date": "2026-12-29",
+    "fixed": [
+      "**Weak connections.** The page no longer reloads by itself when something it was loading in the background does not arrive, and texts that did not arrive are loaded again instead of staying as codes.",
+      "**Team optimize results.** A saved result whose artifacts have changed since no longer counts two artifacts in the same slot: the one that is gone is shown as missing."
+    ]
+  },
+  {
     "version": "2.0.13",
     "date": "2026-12-29",
     "improved": [
