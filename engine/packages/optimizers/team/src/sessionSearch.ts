@@ -8,7 +8,8 @@ import { constant, dynRead, greaterEq, sum } from '@genshin-optimizer/gi/wr'
 import { fastSearch } from './fastSearch'
 import { nextBuilds, wearsSetsOf } from './nextBuilds'
 import { likelyPool } from './prefilter'
-import type { SearchProblem } from './searchProblem'
+import { createMemberFormulas } from './searchFormulas'
+import type { SearchedBuilds } from './searchProblem'
 import { answerOf } from './searchProblem'
 import type { SessionRequest } from './session'
 import {
@@ -17,7 +18,7 @@ import {
   wearablePairs,
   wearableSets,
 } from './setRules'
-import { searchProblemOf } from './solvePrepare'
+import { searchedBuildsOf, searchProblemOf } from './solvePrepare'
 import type {
   TeamOptOption,
   TeamOptPick,
@@ -29,6 +30,7 @@ import type {
   TeamOptSolveInput,
 } from './solveTypes'
 import { TeamOptCancelled, teamOptSetKey } from './solveTypes'
+import { teamStats } from './teamFormulas'
 import type { TeamSetup } from './teamSetup'
 import type { TeamState } from './teamState'
 import { bySlot, copyState, teamOptPool } from './teamState'
@@ -67,6 +69,8 @@ export function createSessionSearch(
     artsIn,
     assign,
     evaluateIn,
+    fixedArtsIn,
+    formulasIn,
     mainStatAssumptionLevel,
     members,
     optConfigs,
@@ -231,20 +235,45 @@ export function createSessionSearch(
     }
     return { problem, input }
   }
-  /** A search for the builds that `wears` takes */
-  const problemWearing = (
-    input: TeamOptSolveInput,
+  /** `problem` for the builds that `wears` takes */
+  const wearing = <T extends Pick<SearchedBuilds, 'rules'>>(
+    problem: T,
     wears: (build: WornSets) => boolean
-  ): SearchProblem => {
-    const problem = searchProblemOf(input)
-    return {
-      ...problem,
-      rules: (setKeys) => {
-        const isWorn = rulesOfPieces(wears)(setKeys)
-        const keeps = problem.rules?.(setKeys)
-        return (sets) => isWorn(sets) && (!keeps || keeps(sets))
-      },
+  ): T => ({
+    ...problem,
+    rules: (setKeys: readonly string[]) => {
+      const isWorn = rulesOfPieces(wears)(setKeys)
+      const keeps = problem.rules?.(setKeys)
+      return (sets: ArrayLike<number>) =>
+        isWorn(sets) && (!keeps || keeps(sets))
+    },
+  })
+  const formulasFor = createMemberFormulas()
+  /** A better build with the set bonuses a member has in `s`, the best one (none: it has it) */
+  const betterAround = async (s: TeamState, member: TeamOptMember) => {
+    const ck = member.characterKey
+    const optConfig = optConfigs[ck]
+    const whole = formulasIn(weaponsIn(s))?.whole()
+    if (!whole || !optConfig) return undefined
+    const around: ICachedArtifact[] = artsIn(s, ck)
+    const others = teamStats(fixedArtsIn(s, ck), mainStatAssumptionLevel)
+    const problem = {
+      ...searchedBuildsOf({
+        arts: poolIn(s, member),
+        exclusion: optConfig.artSetExclusion,
+        mainStatAssumptionLevel,
+      }),
+      formulas: formulasFor(whole, ck, others),
+      around,
     }
+    const best = await fastSearch(
+      wearing(problem, wearsSetsOf(around)),
+      undefined,
+      true
+    )
+    return best?.arts.some((art) => !around.includes(art))
+      ? answerOf(best)
+      : undefined
   }
   /**
    * The best build of each of the best `count` choices of sets (`choiceOf` a build, if it is one),
@@ -255,8 +284,8 @@ export function createSessionSearch(
     choiceOf: (build: WornSets) => T | undefined,
     count: number
   ) => {
-    const problem = problemWearing(
-      input,
+    const problem = wearing(
+      searchProblemOf(input),
       (build) => choiceOf(build) !== undefined
     )
     // (of a single one, the others would be builds seen on the way)
@@ -501,7 +530,7 @@ export function createSessionSearch(
     if (!base) return []
     const own = artsIn(s, member.characterKey)
     const builds = await nextBuilds(
-      problemWearing(base.input, wearsSetsOf(own)),
+      wearing(searchProblemOf(base.input), wearsSetsOf(own)),
       own,
       SAME_SET_RANKS,
       cancelled
@@ -633,6 +662,7 @@ export function createSessionSearch(
 
   return {
     best,
+    betterAround,
     breathe,
     keyOf,
     keepPicked,

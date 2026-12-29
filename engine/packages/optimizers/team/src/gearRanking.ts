@@ -18,7 +18,6 @@ import type {
   TeamOptPick,
   TeamOptResult,
   TeamOptSearchEffort,
-  TeamOptSetChoice,
 } from './solveTypes'
 import { teamOptSetKey } from './solveTypes'
 import type { TeamSetup } from './teamSetup'
@@ -69,6 +68,7 @@ export function createGearRanking(
   }: SessionRequest,
   {
     best,
+    betterAround,
     breathe,
     memberOf,
     needsIn,
@@ -337,7 +337,7 @@ export function createGearRanking(
   const dpsOf = ({ after, rotationTime }: TeamOptGearComparison) =>
     after.total / (rotationTime ?? played?.rotationTime ?? 1)
   /**
-   * The team with each member's pieces searched again, in the sets and with the weapon it has:
+   * The team with each member's pieces searched again, with the set bonuses and the weapon it has:
    * a change of gear frees pieces and takes others, which may be worth another build on a teammate
    */
   const refined = async (
@@ -351,25 +351,10 @@ export function createGearRanking(
       if (isCancelled()) break
       settled++
       const member = order[i % order.length]
-      const ck = member.characterKey
-      const weapon = database.weapons.get(team.weapons[ck] ?? '')
-      const [first, second] = bonusesOf(team.builds[ck])
-      const sets: TeamOptSetChoice =
-        first?.pieces === 4
-          ? { set: first.set }
-          : second
-            ? { setPair: [first.set, second.set] }
-            : {}
       const state = copyState({ builds: team.builds, weaponIds: team.weapons })
-      const searched =
-        weapon && (await search(state, member, weapon, sets, EFFORT))
-      if (!searched?.found) continue
-      state.builds[ck] = bySlot(database, searched.found.artifactIds)
-      if (
-        wornBy(ck, { builds: state.builds, weapons: team.weapons }) !==
-        wornBy(ck, team)
-      )
-        continue
+      const better = await betterAround(state, member)
+      if (!better) continue
+      state.builds[member.characterKey] = bySlot(database, better.artifactIds)
       const next = scoreAssignment(state, changes)
       if (!next || dpsOf(next) <= dpsOf(team) * (1 + 1e-6)) continue
       team = next

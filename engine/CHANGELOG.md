@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-29 11:19 +05:30 · pending · optimizers/team: a ranked team is gone over again from the builds it wears (`SearchedBuilds.around`): the slope of the team’s damage at a build bounds all others with its set bonuses, so one that is the best already is seen to be in about 1 ms, where each was searched from nothing; the team’s formulas are compiled once for all of them (searchFormulas.ts). searchFormulas.test.ts, fastSearch.test.ts
 - 2026-12-29 11:17 +05:30 · pending · optimizers/team: the fast search tries the builds within 0.2% of their bound (it was 0.3%, and 0.5% for a careful one), and looks at given sets (`SearchProblem.sets`) as one set plan. fastSearch.test.ts
 - 2026-12-29 10:00 +05:30 · pending · optimizers/team: a search asks set rules by the sets’ numbers (`SetRules`, `setRuleOf`), without a list of pieces for each build
 - 2026-12-29 09:59 +05:30 · pending · optimizers/team: a member’s formulas are put together (`mergeTerms`) for the proof only, which asks them often enough to pay for it

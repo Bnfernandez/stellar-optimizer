@@ -4,6 +4,7 @@ import * as solver from '@genshin-optimizer/gi/solver'
 import { constant, prod, sum, threshold } from '@genshin-optimizer/gi/wr'
 import { describe, expect, it, vi } from 'vitest'
 import { fastSearch } from '../fastSearch'
+import { wearsSetsOf } from '../nextBuilds'
 import type { SearchProblem } from '../searchProblem'
 import { setPlans } from '../setPlans'
 import type { SetRules } from '../setRules'
@@ -296,6 +297,79 @@ describe('fast search', () => {
       expect(
         await fastSearch({ ...problem, sets: [troupe, emblem] })
       ).toBeUndefined()
+    })
+  })
+
+  describe('around a build', () => {
+    /** Builds with the bonuses of each set, of each two sets, of one set's 2 pieces, and of none */
+    const builds = (arts: readonly Art[], seed: number) => {
+      const rand = random(seed)
+      const wanted = [
+        ...sets.map((set) => [set, set, set, set]),
+        ...sets.flatMap((a, i) => sets.slice(i + 1).map((b) => [a, a, b, b])),
+        ...sets.map((set) => [set, set]),
+        [],
+      ]
+      return wanted.flatMap((worn) => {
+        const left = allArtifactSlotKeys.toSorted(() => rand() - 0.5)
+        const build = left.map((slot, i) => {
+          const list = arts.filter(
+            ({ slotKey, setKey }) =>
+              slotKey === slot && (!worn[i] || setKey === worn[i])
+          )
+          return list[Math.floor(rand() * list.length)]
+        })
+        return build.includes(undefined as never) ? [] : [build]
+      })
+    }
+
+    it.each([
+      { name: 'without a requirement', min: undefined, least: 70 },
+      { name: 'with a requirement', min: 1.2, least: 40 },
+    ])('finds the best one with its set bonuses, $name', async ({
+      min,
+      least,
+    }) => {
+      let met = 0
+      let isBest = 0
+      for (let seed = 1; seed <= 12; seed++) {
+        const problem = problemOf(
+          inventory(seed, 6),
+          min === undefined ? [] : [{ value: energy, min }]
+        )
+        for (const around of builds(problem.arts as Art[], seed)) {
+          const own = bestOf({ ...problem, arts: around })
+          const same = { ...problem, rules: rulesOfPieces(wearsSetsOf(around)) }
+          const found = await fastSearch({ ...same, around }, undefined, true)
+          if (!own.met) {
+            expect(found).toBeUndefined()
+            continue
+          }
+          met++
+          const { best } = bestOf(same)
+          if (own.best === best) isBest++
+          expect(found!.feasible).toBe(true)
+          expect(found!.value).toBeCloseTo(best, 6)
+          expect(wearsSetsOf(around)(found!.arts)).toBe(true)
+          // (from the best one: none is better)
+          const again = await fastSearch(
+            { ...same, around: found!.arts },
+            undefined,
+            true
+          )
+          expect(again!.value).toBe(found!.value)
+        }
+      }
+      expect(met).toBeGreaterThan(least)
+      expect(isBest).toBeLessThan(met * 0.2)
+    })
+
+    it('finds none around a build with a piece the member may not take', async () => {
+      const problem = problemOf(inventory(3))
+      const [around] = builds(problem.arts as Art[], 3)
+      const arts = problem.arts.filter((art) => art !== around[2])
+      expect(await fastSearch({ ...problem, around })).toBeDefined()
+      expect(await fastSearch({ ...problem, arts, around })).toBeUndefined()
     })
   })
 

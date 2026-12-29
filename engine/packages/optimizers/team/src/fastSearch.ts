@@ -1,8 +1,13 @@
 import { allArtifactSlotKeys } from '@genshin-optimizer/gi/consts'
 import type { ICachedArtifact } from '@genshin-optimizer/gi/db'
-import { kqmFormulaIR, kqmProblem } from '@genshin-optimizer/gi/solver'
-import type { OptNode } from '@genshin-optimizer/gi/wr'
-import type { Scored, SearchProblem, SeedBuild } from './searchProblem'
+import { formulasOf } from './searchFormulas'
+import type {
+  PreparedProblem,
+  Scored,
+  SearchedBuilds,
+  SearchProblem,
+  SeedBuild,
+} from './searchProblem'
 import { better, missOf, OUTSIDE_RULES, pacer } from './searchProblem'
 import type { Layout, SetPlan } from './setPlans'
 import {
@@ -70,29 +75,9 @@ const OTHERS = 4
 
 const NONE = Number.NEGATIVE_INFINITY
 
-/** The part of `node` no stat changes: the constants of its sum */
-function fixedPart(node: OptNode): number {
-  if (node.operation === 'const') return node.value
-  const operands = node.operands as readonly OptNode[]
-  if (node.operation === 'add')
-    return operands.reduce(
-      (sum, n) =>
-        sum +
-        (n.operation === 'const' || n.operation === 'mul' ? fixedPart(n) : 0),
-      0
-    )
-  if (node.operation !== 'mul') return 0
-  const moving = operands.filter((n) => n.operation !== 'const')
-  if (moving.length !== 1) return 0
-  return operands.reduce(
-    (product, n) => product * (n.operation === 'const' ? n.value : 1),
-    fixedPart(moving[0])
-  )
-}
-
 /** The pieces, slot by slot (an empty slot: one without stats), and what they give of the stats read */
 function readPieces(
-  { arts, values }: SearchProblem,
+  { arts, values }: SearchedBuilds,
   columnOf: (key: string) => number,
   setId: ReadonlyMap<string, number>
 ) {
@@ -140,25 +125,22 @@ function readPieces(
  * `above`: a damage already reached: builds below it may be left unsearched. `wanted`: how many set
  * plans to find the best build of, the best plans there are (`others`: theirs, the best first; of
  * one, the builds seen on the way). `undefined` when the damage has no slope to follow.
+ *
+ * With `around`: `undefined` too when that build misses a requirement or has a piece the member may
+ * not take.
  */
 export async function fastSearch(
-  problem: SearchProblem,
+  problem: SearchProblem | PreparedProblem,
   above = NONE,
   careful = false,
   wanted = 1
 ): Promise<(SeedBuild & { others: SeedBuild[] }) | undefined> {
-  const { arts, constraints, objective } = problem
+  const { arts } = problem
   if (!arts.length) return undefined
   const reach = careful ? CAREFUL : DRAFT
   const pace = pacer()
-  const formulas = [objective, ...constraints.map((c) => c.value)]
-  const { columns, columnOf, valuesAt } = kqmProblem({
-    graph: kqmFormulaIR(formulas),
-    nTerms: formulas.length,
-    mins: [],
-    scales: [],
-  })
-  const mins = constraints.map((c) => c.min)
+  const { bare, columnOf, mins, valuesAt, ...formulas } =
+    'formulas' in problem ? problem.formulas : formulasOf(problem)
   const scales = mins.map((min) => Math.max(Math.abs(min), 1))
   const needs = mins.length
   const setKeys = [...new Set<string>(arts.map((a) => a.setKey))]
@@ -172,7 +154,7 @@ export async function fastSearch(
   const count = pieces.length
   // (the damage no piece changes, a support's teammates': a constant next to a product is not
   // concave once in a logarithm)
-  const fixed = Math.max(0, fixedPart(objective)) * FIXED_SHARE
+  const fixed = Math.max(0, formulas.fixed) * FIXED_SHARE
   const log = (damage: number) => Math.log(damage - fixed)
   const logAbove = above > fixed ? log(above) : NONE
 
@@ -202,12 +184,12 @@ export async function fastSearch(
   }
   const given = new Float64Array(width)
   /** What the formulas read: the stats given, and the pieces of each set */
-  const point = new Float64Array(columns.length)
+  const point = bare.slice()
   const wear = (set: number, n: number) => {
     if (set >= 0 && setColumns[set] >= 0) point[setColumns[set]] += n
   }
   const give = (total: Float64Array) => {
-    point.fill(0)
+    point.set(bare)
     for (let j = 0; j < width; j++) point[live[j]] = total[j]
   }
   interface Found {
@@ -248,7 +230,24 @@ export async function fastSearch(
     wear(b, 2)
     return valuesAt(point)
   }
-  const own = problem.sets && planWith(problem.sets, setKeys)
+  /** The set bonuses a build has */
+  const planOf = (build: readonly number[]): SetPlan => {
+    const counts = new Map<number, number>()
+    for (const i of build)
+      if (sets[i] >= 0) counts.set(sets[i], (counts.get(sets[i]) ?? 0) + 1)
+    const [first, second] = [...counts]
+      .filter(([, n]) => n >= 2)
+      .sort(([, x], [, y]) => y - x)
+    return first?.[1] >= 4
+      ? { a: first[0], n: 4, b: -1 }
+      : { a: first?.[0] ?? -1, n: first ? 2 : 0, b: second?.[0] ?? -1 }
+  }
+  const around = problem.around?.map(({ id }) =>
+    pieces.findIndex((art) => art?.id === id)
+  )
+  const own = around
+    ? planOf(around)
+    : problem.sets && planWith(problem.sets, setKeys)
   if (problem.sets && !own) return undefined
   const plans = own
     ? [own]
@@ -277,10 +276,15 @@ export async function fastSearch(
   /** What each piece adds to the bound, and to each requirement */
   const gains = new Float64Array(count)
   const needGains = mins.map(() => new Float64Array(count))
+  /** Where the slope there is now was taken */
+  let slopeAt: { total: Float64Array; plan: SetPlan } | undefined
   const takeSlope = (total: Float64Array, plan: SetPlan) => {
+    if (slopeAt?.total === total && slopeAt.plan === plan) return true
+    slopeAt = undefined
     const here = stand(total, plan).slice()
     const logHere = log(here[0])
     if (!Number.isFinite(logHere)) return false
+    slopeAt = { total, plan }
     base = logHere
     isFlat = true
     weighed = undefined
@@ -477,11 +481,15 @@ export async function fastSearch(
     found: Found
   }
   /** The tightest bound on `plan`'s builds, its slope taken nearer and nearer its best one */
-  const lookAt = (plan: SetPlan, start: Float64Array): Look | undefined => {
+  const lookAt = (
+    plan: SetPlan,
+    start: Float64Array,
+    slopes = SLOPES
+  ): Look | undefined => {
     let total = start
     let tightest: Look | undefined
     let found: Found | undefined
-    for (let i = 0; i < SLOPES; i++) {
+    for (let i = 0; i < slopes; i++) {
       if (!takeSlope(total, plan)) break
       const prices = pricesOf(plan)
       weigh(prices)
@@ -609,19 +617,19 @@ export async function fastSearch(
     tryBuilds(near)
     look.found = near.found
   }
+  /**
+   * From the best build to a better one around it, as long as there is any: its own slope bounds its
+   * neighbours tightest
+   */
+  const climb = () => {
+    for (let from: Found | undefined; best && best !== from; ) {
+      from = best
+      const look = lookAt(planOf(from.build), sum(from.build), 1)
+      if (look) tryBuilds(look)
+    }
+  }
 
   // --- from the pieces' average to a good build, then the plans by what the slope there leaves them
-  const planOf = (build: readonly number[]): SetPlan => {
-    const counts = new Map<number, number>()
-    for (const i of build)
-      if (sets[i] >= 0) counts.set(sets[i], (counts.get(sets[i]) ?? 0) + 1)
-    const [first, second] = [...counts]
-      .filter(([, n]) => n >= 2)
-      .sort(([, x], [, y]) => y - x)
-    return first?.[1] >= 4
-      ? { a: first[0], n: 4, b: -1 }
-      : { a: first?.[0] ?? -1, n: first ? 2 : 0, b: second?.[0] ?? -1 }
-  }
   /**
    * The plans, the one with the highest bound first: from `home`'s slope at `total`, each with its
    * own set bonuses, at the price of the requirements that bounds it tightest
@@ -673,6 +681,17 @@ export async function fastSearch(
       .filter(({ bound }) => bound > NONE)
       .sort((x, y) => y.bound - x.bound)
   }
+  const seedOf = ({ build, scored }: Found): SeedBuild => ({
+    arts: build.map((i) => pieces[i]).filter((a) => a !== undefined),
+    value: scored.value,
+    feasible: scored.miss === 0,
+  })
+  if (around) {
+    if (around.includes(-1) || offer(around, undefined).scored.miss)
+      return undefined
+    climb()
+    return best && { ...seedOf(best), others: [] }
+  }
   const first = rank(average, plans[0] ?? NO_SETS)?.[0]
   if (!first) return undefined
   lookAt(first.plan, average)
@@ -713,16 +732,7 @@ export async function fastSearch(
     beatLast()
   }
   if (wanted > 1) byFound().slice(0, wanted).forEach(tryAround)
-  else {
-    // (once more around the best build: its own slope bounds its neighbours tightest)
-    const last = best && lookAt(planOf(best.build), sum(best.build))
-    if (last) tryBuilds(last)
-  }
-  const seedOf = ({ build, scored }: Found): SeedBuild => ({
-    arts: build.map((i) => pieces[i]).filter((a) => a !== undefined),
-    value: scored.value,
-    feasible: scored.miss === 0,
-  })
+  else climb()
   return (
     best && {
       ...seedOf(best),
