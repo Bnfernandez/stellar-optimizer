@@ -56,7 +56,7 @@ import Header from './Header'
 import type { AheadPage } from './PagesAhead'
 import { PagesAhead } from './PagesAhead'
 import { isMetered, useRunFiles } from './runFiles'
-import { SaveErrorNotice } from './SaveErrorNotice'
+import { SaveErrorNotice, StorageBlockedNotice } from './SaveErrorNotice'
 import Snow from './Snow'
 import { UpdateBanner } from './UpdateBanner'
 import { useMainPhaseEnemies } from './useMainPhaseEnemies'
@@ -333,6 +333,7 @@ function App() {
                 <FeedbackButton />
               </HashRouter>
               <SaveErrorNotice />
+              <StorageBlockedNotice />
               <UndoToastHost />
               <ConfirmHost />
             </ErrorBoundary>
