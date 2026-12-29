@@ -1,4 +1,5 @@
 import { SandboxStorage } from '@genshin-optimizer/common/database'
+import { objKeyMap } from '@genshin-optimizer/common/util'
 import {
   defaultEnergyCalculator,
   updateEnergyCalcMember,
@@ -135,7 +136,7 @@ describe('a rotation search’s player', () => {
       })
     }
     const pieces = (setKey: ArtifactSetKey, location: '' | 'Shenhe') =>
-      allArtifactSlotKeys.map((slotKey) =>
+      objKeyMap(allArtifactSlotKeys, (slotKey) =>
         database.arts.new({
           setKey,
           slotKey,
@@ -182,7 +183,7 @@ describe('a rotation search’s player', () => {
       builds: {
         [ayaka]: pieces('BlizzardStrayer', ''),
         [shenhe]: pieces('NoblesseOblige', 'Shenhe'),
-      } as never,
+      },
       weapons: { [ayaka]: mistsplitter.id },
     })
     expect(overrides.arts[ayaka]).toHaveLength(5)

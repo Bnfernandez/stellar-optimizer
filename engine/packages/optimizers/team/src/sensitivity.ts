@@ -1,4 +1,3 @@
-import { notEmpty } from '@genshin-optimizer/common/util'
 import type {
   CharacterOverride,
   TeamOptMember,
@@ -31,6 +30,7 @@ import type {
 import type { RollSize } from '@genshin-optimizer/gi/util'
 import { getSubstatValue } from '@genshin-optimizer/gi/util'
 import { constant, optimize, precompute, sum } from '@genshin-optimizer/gi/wr'
+import { resultArtifacts } from './display'
 import { evaluateTeamRotation, teamOptArtValues } from './evaluate'
 import type { TeamOptResult } from './solveTypes'
 
@@ -88,9 +88,7 @@ export function teamSensitivity(
       .filter((m) => !m.isTc)
       .map((m) => [
         m.characterKey,
-        Object.values(result.builds[m.characterKey] ?? {})
-          .map((id) => (id ? database.arts.get(id) : undefined))
-          .filter(notEmpty),
+        resultArtifacts(database, result.builds[m.characterKey]),
       ])
   ) as Partial<Record<CharacterKey, ICachedArtifact[]>>
   const weapons = Object.fromEntries(
