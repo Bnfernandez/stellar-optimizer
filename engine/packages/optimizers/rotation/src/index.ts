@@ -82,6 +82,7 @@ export type {
 export { RECENT_SHOWN, searchRotations } from './rotationSearch'
 export type { ErPrice } from './rotationSearchEr'
 export {
+  ER_EXACT,
   energyFits,
   erCaps,
   erCostOf,
