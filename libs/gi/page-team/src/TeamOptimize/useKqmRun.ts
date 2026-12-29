@@ -153,6 +153,12 @@ function lastRun(database: ArtCharDatabase, teamId: string): KqmRunState {
   return lastRuns.get(key) ?? { type: 'idle' }
 }
 
+/** The team's last finished run, also while another one is running */
+export function kqmFinishedRun(database: ArtCharDatabase, teamId: string) {
+  const run = lastRun(database, teamId)
+  return run.type === 'done' ? run : undefined
+}
+
 /** A run's progress as the page shows it */
 export interface KqmProgress {
   /** What it is doing (none: getting ready) */

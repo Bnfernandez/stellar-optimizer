@@ -142,7 +142,11 @@ export default memo(function TeamCharacterSelector({
           </Typography>
         )}
         <Box sx={{ flexGrow: 1 }} />
-        <TeamActions teamId={teamId} builds={!teamBuildMode} />
+        <TeamActions
+          teamId={teamId}
+          builds={!teamBuildMode}
+          kqm={teamBuildMode === 'kqm'}
+        />
       </Box>
       {/* members: pills; the open one is gold, like the active nav item */}
       <Tabs
