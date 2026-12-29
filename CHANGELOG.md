@@ -4,6 +4,13 @@ Every release of [Stellar Optimizer](https://gi-beta73.github.io/). The app show
 (home page, and the version in the footer). Generated from
 `libs/gi/ui/src/changelog/changelog.json` by `tools/site/release.mjs`: edit that file, not this one.
 
+## [v2.0.18](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.18) (2026-12-29)
+
+### Fixed
+
+- **Search on phones.** Lists with a search now open with the whole list in view, and the keyboard comes up once you tap the search.
+- **KQM Theorycrafting.** Dragging with the mouse inside a member's lock menu no longer moves the member in the team.
+
 ## [v2.0.17](https://github.com/s-naveen/stellar-optimizer/releases/tag/v2.0.17) (2026-12-29)
 
 ### Fixed
