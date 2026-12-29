@@ -54,10 +54,12 @@ export interface RotationParts {
   skilled: readonly (readonly RotationWordStep[])[]
   /** What else its turn may start with, the usual one first… */
   leads: readonly RotationWordStep[]
-  /** …and go on with: its kit's combos, each for about as long */
+  /** …and go on with: its kit's combos, each for about as long… */
   combos: readonly RotationWordStep[]
   /** …or, after its Skill, with a wait: a Skill that attacks by itself (`attacksWaiting`) */
   stays: readonly RotationWordStep[]
+  /** What may take a combo's place too: one after a Charged Attack, or with plunges in it */
+  mixed: readonly RotationWordStep[]
 }
 
 /** Every support's visits, whatever its templates have */
@@ -159,6 +161,29 @@ function combos(characterKey: CharacterKey, plunges: boolean): string[] {
       ...strings(2, 3, 4, 5, 6).map((n) => `N${n} D`),
       `N${length}`,
     ]),
+  ]
+}
+
+/**
+ * Combos with an attack of another kind (`repeated`: a combo for as long as a turn has left): one
+ * Charged Attack before strings alone, as some kits need it once a turn, and a plunge after each
+ * where plunges are worth it
+ */
+function mixedCombos(
+  characterKey: CharacterKey,
+  plunges: boolean,
+  repeated: (combo: string) => string
+): string[] {
+  const length = normalStringLength(characterKey)
+  const kit = kitModels[characterKey]
+  const charge = !kit || chargeFollows(kit) === 'nothing' ? 'CA' : 'N1 CA'
+  const strings = (...hits: number[]) =>
+    [...new Set(hits)].filter((n) => n <= length)
+  return [
+    ...strings(3, 4, length).map((n) => `${charge} ${repeated(`N${n} D`)}`),
+    ...(plunges ? strings(1, 2, 3) : []).map((n) =>
+      repeated(`N${n} CA ${jumpPlunge(characterKey)}`)
+    ),
   ]
 }
 
@@ -265,6 +290,11 @@ export function rotationParts(
           )
         )
       : [],
+    mixed: once(
+      mixedCombos(main, plunges, repeated).flatMap((combo) =>
+        visit(main, combo)
+      )
+    ),
   }
 }
 

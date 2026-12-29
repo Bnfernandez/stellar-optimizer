@@ -228,6 +228,27 @@ describe('a Skill that only begins with a press', () => {
   })
 })
 
+describe('a turn’s combo with an attack of another kind', () => {
+  const mixedOf = (...keys: CharacterKey[]) =>
+    rotationParts(
+      keys.map((characterKey) => ({ characterKey, name: characterKey })),
+      keys[0]
+    ).mixed.map(({ words }) => words.join(' '))
+
+  it('is one Charged Attack before strings alone, as its member may start one', () => {
+    expect(mixedOf('Arlecchino', 'Bennett')).toContain('CA 6[N3 D]')
+    expect(mixedOf('Keqing', 'Bennett')).toContain('N1 CA 6[N3 D]')
+  })
+
+  it('or a plunge after each Charged Attack, in a team for plunges', () => {
+    const plunges = /^\d\[N2 CA J HP\[collision\]\]$/
+    expect(mixedOf('Diluc', 'Xianyun').some((own) => plunges.test(own))).toBe(
+      true
+    )
+    expect(mixedOf('Diluc', 'Bennett').join()).not.toMatch(/P/)
+  })
+})
+
 describe('a team for plunges', () => {
   const PLUNGES = /J HP\[collision\]/
   const turnsOf = (...keys: CharacterKey[]) =>

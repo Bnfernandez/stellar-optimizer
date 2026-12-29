@@ -10,6 +10,7 @@ import type { RotationSearchJob } from '../rotationRules'
 import type { RotationSearchProgress } from '../rotationSearch'
 import { RECENT_SHOWN } from '../rotationSearch'
 import type { RotationPlay } from '../rotationSearchPool'
+import { actionWords } from '../rotationWordParts'
 import { searchWith } from './searchWith'
 
 const members = (['Furina', 'KaedeharaKazuha', 'Neuvillette'] as const).map(
@@ -68,6 +69,25 @@ describe('a rotation search', () => {
     // (its last plays check the best ones)
     expect(count).toBeGreaterThanOrEqual(250)
     expect(count).toBeLessThan(350)
+  })
+
+  it('finds a combo that only pays as a whole, and with what is around it', async () => {
+    // (N3 again and again deals the most after a Charged Attack and the least without one)
+    const byCombo = ({ text }: RotationPlay) => {
+      const turn = actionWords(wordsOf(text, 'Neuvillette')).join(' ')
+      const strings = turn.match(/N\d \w+/g) ?? []
+      const isOwn = strings.length > 3 && strings.every((s) => s === 'N3 D')
+      const isCharged = strings.every((s) => s.endsWith('CA'))
+      const isFed = /^[EQ ]*CA\b/.test(turn)
+      const words = rotationWords(text, members).flatMap((s) => s.words)
+      const worth = isOwn ? (isFed ? 115 : 85) : isCharged ? 102 : 92
+      return played(worth - words.length / 10)
+    }
+    const { best } = await search(byCombo, {
+      job: { starts: [start.replace('N1 CA', 'CA D 4[N2 CA] N1')] },
+    })
+    expect(best[0].dps).toBeGreaterThan(113)
+    expect(best[0].text).toMatch(/CA( D)? \d\[N3 D\]/)
   })
 
   it('needs no rotation to start from: the team’s kits give some', async () => {
@@ -134,8 +154,8 @@ describe('a rotation search', () => {
     await search(
       (play) => {
         const { dps } = byCharges(play)
-        // (it takes Furina's Burst)
-        const isFar = !wordsOf(play.text, 'Furina').includes('Q')
+        // (it takes Furina's visit as it is)
+        const isFar = wordsOf(play.text, 'Furina').join(' ') !== 'E Q'
         const score = played(isFar ? dps / 2 : dps)
         return score.dps < (play.least ?? 0) ? { ...score, low: true } : score
       },
