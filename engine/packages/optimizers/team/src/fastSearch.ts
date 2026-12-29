@@ -10,6 +10,7 @@ import {
   BESIDE,
   layoutsOf,
   NO_SETS,
+  planWith,
   SLOTS,
   setPlans,
   TWO_SLOTS,
@@ -17,11 +18,6 @@ import {
 
 /** How far a search looks */
 interface Reach {
-  /**
-   * A build is tried while its bound is within this of the best one's log damage: the logarithm
-   * is not quite concave, so a bound can fall a little short
-   */
-  margin: number
   /** A set plan is looked at when the slope at a good build leaves it this close to the best one */
   planMargin: number
   plans: number
@@ -31,7 +27,6 @@ interface Reach {
 }
 /** About 10 ms: seldom off the best build, by a third of a percent at most in what was measured */
 const DRAFT: Reach = {
-  margin: 0.003,
   planMargin: 0.02,
   plans: 30,
   builds: 2000,
@@ -39,12 +34,16 @@ const DRAFT: Reach = {
 }
 /** About 3 times that: found the best build of every search measured */
 const CAREFUL: Reach = {
-  margin: 0.005,
   planMargin: 0.05,
   plans: 60,
   builds: 50_000,
   steps: 2_000_000,
 }
+/**
+ * A build is tried while its bound is within this of the best one's log damage: the logarithm is
+ * not quite concave, so a bound can fall a little short
+ */
+const MARGIN = 0.001
 /** The set plans are ranked again once the best build's log damage grew by this, this many times */
 const RANK_GAIN = 0.005
 const MAX_RANKS = 4
@@ -91,43 +90,42 @@ function fixedPart(node: OptNode): number {
   )
 }
 
-/** The pieces, slot by slot, with their stats in the formulas' order (an empty slot: one without any) */
+/** The pieces, slot by slot (an empty slot: one without stats), and what they give of the stats read */
 function readPieces(
   { arts, values }: SearchProblem,
-  width: number,
   columnOf: (key: string) => number,
   setId: ReadonlyMap<string, number>
 ) {
   const pieces: (ICachedArtifact | undefined)[] = []
-  const slots: number[] = []
-  const sets: number[] = []
-  const stats: Float64Array[] = []
+  /** Where the pieces of each slot start */
   const from = [0]
-  const add = (s: number, art?: ICachedArtifact) => {
-    const row = new Float64Array(width)
-    if (art) {
-      const own = values(art)
-      for (const key in own) {
-        const k = columnOf(key)
-        if (k >= 0) row[k] = own[key]
-      }
-    }
-    pieces.push(art)
-    slots.push(s)
-    sets.push(art ? setId.get(art.setKey)! : -1)
-    stats.push(row)
-  }
   for (const [s, slotKey] of allArtifactSlotKeys.entries()) {
-    for (const art of arts) if (art.slotKey === slotKey) add(s, art)
-    if (pieces.length === from[s]) add(s)
+    for (const art of arts) if (art.slotKey === slotKey) pieces.push(art)
+    if (pieces.length === from[s]) pieces.push(undefined)
     from.push(pieces.length)
   }
+  const given = pieces.map((art) => (art ? values(art) : {}))
+  /** The stats some piece gives and a formula reads, each with its place among them */
+  const live = new Map<string, number>()
+  for (const own of given)
+    for (const key in own)
+      if (own[key] && !live.has(key) && !setId.has(key) && columnOf(key) >= 0)
+        live.set(key, live.size)
+  const width = live.size
+  /** Those of each piece, `width` of them, one piece after the other */
+  const stats = new Float64Array(pieces.length * width)
+  for (const [i, own] of given.entries())
+    for (const key in own) {
+      const j = live.get(key)
+      if (j !== undefined) stats[i * width + j] = own[key]
+    }
   return {
     pieces,
-    slots: Int32Array.from(slots),
-    sets: Int32Array.from(sets),
-    stats,
     from,
+    sets: Int32Array.from(pieces, (art) => (art ? setId.get(art.setKey)! : -1)),
+    live: Int32Array.from(live.keys(), (key) => columnOf(key)),
+    width,
+    stats,
   }
 }
 
@@ -160,16 +158,14 @@ export async function fastSearch(
     mins: [],
     scales: [],
   })
-  const width = columns.length
   const mins = constraints.map((c) => c.min)
   const scales = mins.map((min) => Math.max(Math.abs(min), 1))
   const needs = mins.length
   const setKeys = [...new Set<string>(arts.map((a) => a.setKey))]
   const setColumns = setKeys.map(columnOf)
   const allowed = problem.rules?.(setKeys)
-  const { pieces, slots, sets, stats, from } = readPieces(
+  const { pieces, from, sets, live, width, stats } = readPieces(
     problem,
-    width,
     columnOf,
     new Map(setKeys.map((key, i) => [key, i]))
   )
@@ -180,38 +176,40 @@ export async function fastSearch(
   const log = (damage: number) => Math.log(damage - fixed)
   const logAbove = above > fixed ? log(above) : NONE
 
-  const isSet = new Uint8Array(width)
-  for (const k of setColumns) if (k >= 0) isSet[k] = 1
   const steps = new Float64Array(width)
   const average = new Float64Array(width)
-  for (let i = 0; i < count; i++) {
-    const row = stats[i]
-    const share = from[slots[i] + 1] - from[slots[i]]
-    for (let k = 0; k < width; k++)
-      if (!isSet[k] && row[k]) {
-        steps[k] = Math.max(steps[k], Math.abs(row[k]) * STEP)
-        average[k] += row[k] / share
-      }
-  }
-  /** The stats some piece gives */
-  const live = Array.from(steps.keys()).filter((k) => steps[k] > 0)
   /** The most of each stat the slots can give: no build has more of any */
   const fullest = new Float64Array(width)
-  for (const k of live)
-    for (const s of allSlots)
-      fullest[k] += stats
-        .slice(from[s], from[s + 1])
-        .reduce((most, row) => Math.max(most, row[k]), NONE)
+  for (const s of allSlots)
+    for (let j = 0; j < width; j++) {
+      let most = NONE
+      for (let i = from[s]; i < from[s + 1]; i++) {
+        const value = stats[i * width + j]
+        steps[j] = Math.max(steps[j], Math.abs(value) * STEP)
+        average[j] += value / (from[s + 1] - from[s])
+        most = Math.max(most, value)
+      }
+      fullest[j] += most
+    }
 
+  /** The stats of a build's pieces */
   const sum = (build: readonly number[], total = new Float64Array(width)) => {
     total.fill(0)
-    for (const i of build) {
-      const row = stats[i]
-      for (let k = 0; k < width; k++) total[k] += row[k]
-    }
+    for (const i of build)
+      for (let j = 0, at = i * width; j < width; j++, at++)
+        total[j] += stats[at]
     return total
   }
-  const point = new Float64Array(width)
+  const given = new Float64Array(width)
+  /** What the formulas read: the stats given, and the pieces of each set */
+  const point = new Float64Array(columns.length)
+  const wear = (set: number, n: number) => {
+    if (set >= 0 && setColumns[set] >= 0) point[setColumns[set]] += n
+  }
+  const give = (total: Float64Array) => {
+    point.fill(0)
+    for (let j = 0; j < width; j++) point[live[j]] = total[j]
+  }
   interface Found {
     build: number[]
     scored: Scored
@@ -224,7 +222,9 @@ export async function fastSearch(
   let known = logAbove
   /** The better of `build` and `than` (and the best one of all: `best`) */
   const offer = (build: readonly number[], than: Found | undefined) => {
-    const values = valuesAt(sum(build, point))
+    give(sum(build, given))
+    for (const i of build) wear(sets[i], 1)
+    const values = valuesAt(point)
     const scored: Scored = { value: values[0], miss: 0 }
     for (let c = 0; c < needs; c++)
       scored.miss += missOf(values[c + 1], mins[c])
@@ -243,29 +243,34 @@ export async function fastSearch(
 
   /** The formulas at `total`, with a plan's set bonuses */
   const stand = (total: Float64Array, { a, n, b }: SetPlan) => {
-    for (let k = 0; k < width; k++) point[k] = isSet[k] ? 0 : total[k]
-    if (a >= 0 && setColumns[a] >= 0) point[setColumns[a]] = n
-    if (b >= 0 && setColumns[b] >= 0) point[setColumns[b]] = 2
+    give(total)
+    wear(a, n)
+    wear(b, 2)
     return valuesAt(point)
   }
-  const plans = setPlans({
-    setKeys,
-    slotsWith: setKeys.map(
-      (_, set) => new Set(allSlots.filter((s) => holds(set, s)))
-    ),
-    // (with set rules, a set no formula reads can still be one they ask for)
-    counts: (set) => !!allowed || setColumns[set] >= 0,
-    valuesOf: (plan) => stand(average, plan).slice(),
-    allowed,
-  })
+  const own = problem.sets && planWith(problem.sets, setKeys)
+  if (problem.sets && !own) return undefined
+  const plans = own
+    ? [own]
+    : setPlans({
+        setKeys,
+        slotsWith: setKeys.map(
+          (_, set) => new Set(allSlots.filter((s) => holds(set, s)))
+        ),
+        // (with set rules, a set no formula reads can still be one they ask for)
+        counts: (set) => !!allowed || setColumns[set] >= 0,
+        valuesOf: (plan) => stand(average, plan).slice(),
+        allowed,
+      })
   function holds(set: number, s: number) {
     for (let i = from[s]; i < from[s + 1]; i++) if (sets[i] === set) return true
     return false
   }
 
   // --- the slope of the log damage and of the requirements, at some stats with a plan's sets
-  const slope = new Float64Array(width)
-  const needSlopes = mins.map(() => new Float64Array(width))
+  const needSlopes = new Float64Array(needs)
+  /** Whether no stat changes the damage there */
+  let isFlat = true
   /** The bound of a build without artifacts, and how far each requirement is there */
   let base = 0
   const spare = new Float64Array(needs)
@@ -277,18 +282,20 @@ export async function fastSearch(
     const logHere = log(here[0])
     if (!Number.isFinite(logHere)) return false
     base = logHere
+    isFlat = true
     weighed = undefined
     for (let c = 0; c < needs; c++)
       spare[c] = (here[c + 1] - mins[c]) / scales[c]
     gains.fill(0)
     for (const row of needGains) row.fill(0)
-    for (const k of live) {
-      const at = point[k]
-      const step = steps[k]
+    for (let j = 0; j < width; j++) {
+      const k = live[j]
+      const at = total[j]
+      const step = steps[j]
       point[k] = at + step
       const above = valuesAt(point)
       let rise = log(above[0])
-      for (let c = 0; c < needs; c++) needSlopes[c][k] = above[c + 1]
+      for (let c = 0; c < needs; c++) needSlopes[c] = above[c + 1]
       // (both ways, unless the build has less of the stat than the step)
       const both = at >= step
       point[k] = at - step
@@ -296,17 +303,20 @@ export async function fastSearch(
       rise -= both ? log(below[0]) : logHere
       point[k] = at
       const span = both ? 2 * step : step
-      slope[k] = Number.isFinite(rise) ? rise / span : 0
-      base -= slope[k] * at
-      if (slope[k])
-        for (let i = 0; i < count; i++) gains[i] += slope[k] * stats[i][k]
+      const slope = Number.isFinite(rise) ? rise / span : 0
+      if (slope) {
+        isFlat = false
+        base -= slope * at
+        for (let i = 0, q = j; i < count; i++, q += width)
+          gains[i] += slope * stats[q]
+      }
       for (let c = 0; c < needs; c++) {
-        const perStat = (needSlopes[c][k] - below[c + 1]) / (span * scales[c])
-        needSlopes[c][k] = perStat
+        const perStat = (needSlopes[c] - below[c + 1]) / (span * scales[c])
         if (!perStat) continue
         spare[c] -= perStat * at
         const row = needGains[c]
-        for (let i = 0; i < count; i++) row[i] += perStat * stats[i][k]
+        for (let i = 0, q = j; i < count; i++, q += width)
+          row[i] += perStat * stats[q]
       }
     }
     return true
@@ -487,7 +497,7 @@ export async function fastSearch(
       if (!tightest || bound < tightest.bound)
         tightest = { plan, total, prices, bound, found }
       tightest.found = found
-      if (tightest.bound < known - reach.margin) return tightest
+      if (tightest.bound < known - MARGIN) return tightest
       const previous = total
       total = sum(build).map((v, k) => (v + previous[k]) / 2)
     }
@@ -505,14 +515,10 @@ export async function fastSearch(
     /** Log damage to beat for this plan: its own best build's too */
     const own = reached(look.found)
     let toBeat = Math.max(known, own)
-    if (look.bound < toBeat - reach.margin) return true
+    if (look.bound < toBeat - MARGIN) return true
     takeSlope(total, plan)
     // (no piece changes the damage, not even past a threshold: all its builds do the same)
-    if (
-      own > NONE &&
-      live.every((k) => !slope[k]) &&
-      !(log(stand(fullest, plan)[0]) > own)
-    )
+    if (own > NONE && isFlat && !(log(stand(fullest, plan)[0]) > own))
       return true
     weigh(prices)
     let buildsLeft = reach.builds
@@ -522,7 +528,7 @@ export async function fastSearch(
       .filter(({ bound }) => bound > NONE)
       .sort((x, y) => y.bound - x.bound)
     for (const { layout, bound } of layouts) {
-      const room = () => bound - toBeat + reach.margin
+      const room = () => bound - toBeat + MARGIN
       const whole = room()
       if (!(whole > 0)) break
       const lists = allSlots
@@ -562,7 +568,7 @@ export async function fastSearch(
           stepsLeft--
           // (its own bound: what it has beyond the requirements is worth nothing)
           const gained = gain + gains[i]
-          if (base + gained + gainAhead[d + 1] < toBeat - reach.margin) continue
+          if (base + gained + gainAhead[d + 1] < toBeat - MARGIN) continue
           for (let c = 0; c < needs; c++) {
             met[d + 1][c] = met[d][c] + needGains[c][i]
             if (met[d + 1][c] + ahead[d + 1][c] < -NEED_MARGIN) continue next
@@ -620,7 +626,12 @@ export async function fastSearch(
    * The plans, the one with the highest bound first: from `home`'s slope at `total`, each with its
    * own set bonuses, at the price of the requirements that bounds it tightest
    */
-  const rank = (total: Float64Array, home: SetPlan) => {
+  const rank = (
+    total: Float64Array,
+    home: SetPlan
+  ): { plan: SetPlan; bound: number }[] | undefined => {
+    if (plans.length === 1)
+      return [{ plan: plans[0], bound: Number.POSITIVE_INFINITY }]
     if (!takeSlope(total, home)) return undefined
     const own = pricesOf(home)
     const here = stand(total, home).slice()

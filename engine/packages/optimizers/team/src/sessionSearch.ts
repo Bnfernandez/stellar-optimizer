@@ -311,11 +311,7 @@ export function createSessionSearch(
     )
       return { problem, found: undefined }
     const near = await fastSearch(
-      problemWearing(input, (build) =>
-        required.every(
-          (key) => build.filter((art) => art.setKey === key).length >= min
-        )
-      ),
+      { ...searchProblemOf(input), sets: required },
       undefined,
       true
     )

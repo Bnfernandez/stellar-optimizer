@@ -11,6 +11,15 @@ export interface SetPlan {
   b: number
 }
 export const NO_SETS: SetPlan = { a: -1, n: 0, b: -1 }
+/** The plan of 4 pieces of one set, or 2 of each of two (none: `setKeys` lacks one) */
+export const planWith = (
+  sets: readonly string[],
+  setKeys: readonly string[]
+): SetPlan | undefined => {
+  const [a, b = -1] = sets.map((key) => setKeys.indexOf(key))
+  if (a < 0 || (sets.length > 1 && b < 0)) return undefined
+  return { a, n: sets.length > 1 ? 2 : 4, b }
+}
 
 /** The slots that hold a plan's sets; the others are free */
 export interface Layout {

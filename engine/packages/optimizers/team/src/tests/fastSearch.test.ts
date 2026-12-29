@@ -1,7 +1,7 @@
 import { allArtifactSlotKeys } from '@genshin-optimizer/gi/consts'
 import type { ICachedArtifact } from '@genshin-optimizer/gi/db'
 import * as solver from '@genshin-optimizer/gi/solver'
-import { constant, sum, threshold } from '@genshin-optimizer/gi/wr'
+import { constant, prod, sum, threshold } from '@genshin-optimizer/gi/wr'
 import { describe, expect, it, vi } from 'vitest'
 import { fastSearch } from '../fastSearch'
 import type { SearchProblem } from '../searchProblem'
@@ -10,6 +10,7 @@ import type { SetRules } from '../setRules'
 import { rulesOfPieces, setRuleOf } from '../setRules'
 import type { Art } from './searchProblems'
 import {
+  atk,
   bestOf,
   countOf,
   damage,
@@ -150,6 +151,21 @@ describe('fast search', () => {
     }
   })
 
+  it('finds the best of builds of several kinds that are worth more together than the slopes say', async () => {
+    // (hits that scale with different stats: the logarithm of their sum bends up between them)
+    const alike = sum(
+      prod(3, atk),
+      prod(2200, energy),
+      prod(16, r('em')),
+      prod(1.5, damage)
+    )
+    for (let seed = 1; seed <= 24; seed++) {
+      const problem = problemOf(inventory(seed, 7), [], { objective: alike })
+      const found = (await fastSearch(problem, undefined, true))!
+      expect(found.value).toBeCloseTo(bestOf(problem).best, 6)
+    }
+  })
+
   describe('where no slope shows what the pieces do', () => {
     const formulasRead = async (problem: SearchProblem) => {
       let count = 0
@@ -221,6 +237,59 @@ describe('fast search', () => {
       distinct += new Set(others.map(({ value }) => value)).size
     }
     expect(distinct).toBeGreaterThan(20)
+  })
+
+  describe('in given sets', () => {
+    const pairs = sets.flatMap((a, i) => sets.slice(i + 1).map((b) => [a, b]))
+    const wears = (
+      arts: readonly Pick<ICachedArtifact, 'setKey'>[],
+      worn: readonly string[]
+    ) =>
+      worn.every(
+        (set) =>
+          arts.filter((art) => art.setKey === set).length >=
+          (worn.length > 1 ? 2 : 4)
+      )
+
+    it.each([
+      { name: 'without a requirement', min: undefined },
+      { name: 'with a requirement', min: 1.4 },
+    ])('finds the best build that wears them, $name', async ({ min }) => {
+      let possible = 0
+      for (let seed = 1; seed <= 12; seed++) {
+        const problem = problemOf(
+          inventory(seed, 6),
+          min === undefined ? [] : [{ value: energy, min }]
+        )
+        for (const worn of [...sets.map((set) => [set]), ...pairs]) {
+          const { best, met } = bestOf({
+            ...problem,
+            rules: rulesOfPieces((build) => wears(build, worn)),
+          })
+          const found = await fastSearch(
+            { ...problem, sets: worn },
+            undefined,
+            true
+          )
+          expect(!!found?.feasible).toBe(met > 0)
+          if (!met) continue
+          possible++
+          expect(wears(found!.arts, worn)).toBe(true)
+          expect(found!.value).toBeCloseTo(best, 6)
+        }
+      }
+      expect(possible).toBeGreaterThan(70)
+    })
+
+    it('finds none of a set the pool lacks', async () => {
+      const problem = problemOf(
+        inventory(1).filter((art) => art.setKey !== emblem)
+      )
+      expect(await fastSearch({ ...problem, sets: [emblem] })).toBeUndefined()
+      expect(
+        await fastSearch({ ...problem, sets: [troupe, emblem] })
+      ).toBeUndefined()
+    })
   })
 
   describe('of several choices of sets', () => {

@@ -13,6 +13,8 @@ export interface SearchProblem {
   values: (art: ICachedArtifact) => Readonly<Record<string, number>>
   /** The member's set rules */
   rules?: SetRules
+  /** The sets each build wears: 4 pieces of one, or 2 of each of two (absent: any) */
+  sets?: readonly string[]
 }
 
 /** A build found fast: one artifact per slot that has any */
