@@ -199,7 +199,6 @@ export function UploadCard({
   const [keepEquipped, setKeepEquipped] = useState(!!remembered.keepEquipped)
 
   const fileReadIdRef = useRef(0)
-  const activeReaderRef = useRef<FileReader | null>(null)
 
   const rawText = source ? source.text : pasteText
   const hasInput =
@@ -214,7 +213,7 @@ export function UploadCard({
 
   useEffect(
     () => () => {
-      activeReaderRef.current?.abort()
+      fileReadIdRef.current++
     },
     []
   )
@@ -434,8 +433,6 @@ export function UploadCard({
 
   const clearInput = useCallback(() => {
     fileReadIdRef.current++
-    activeReaderRef.current?.abort()
-    activeReaderRef.current = null
     setReadProgress(null)
     setSource(null)
     setPasteText('')
@@ -454,10 +451,6 @@ export function UploadCard({
     (file: File | undefined) => {
       if (!file || committing) return
       const readId = ++fileReadIdRef.current
-      activeReaderRef.current?.abort()
-
-      const reader = new FileReader()
-      activeReaderRef.current = reader
       setPasteText('')
       setSource(null)
       setParseState({ parsing: false })
@@ -465,39 +458,26 @@ export function UploadCard({
       setReadProgress({
         label: t('uploadCard.status.reading', 'Reading file…'),
         detail: `${file.name} (${formatBytes(file.size)})`,
-        percent: 0,
       })
-
-      reader.onprogress = (ev) => {
-        if (fileReadIdRef.current !== readId) return
-        if (ev.lengthComputable && ev.total > 0) {
-          setReadProgress({
-            label: t('uploadCard.status.reading', 'Reading file…'),
-            detail: `${file.name} (${formatBytes(file.size)})`,
-            percent: Math.min(100, Math.round((ev.loaded / ev.total) * 100)),
+      // (not a FileReader: an iPhone in Lockdown Mode has none)
+      file.text().then(
+        (text) => {
+          if (fileReadIdRef.current !== readId) return
+          setReadProgress(null)
+          setSource({ kind: 'file', name: file.name, size: file.size, text })
+        },
+        () => {
+          if (fileReadIdRef.current !== readId) return
+          setReadProgress(null)
+          setParseState({
+            parsing: false,
+            error: t(
+              'uploadCard.error.fileRead',
+              'Unable to read the selected file.'
+            ),
           })
         }
-      }
-      reader.onerror = () => {
-        if (fileReadIdRef.current !== readId) return
-        activeReaderRef.current = null
-        setReadProgress(null)
-        setParseState({
-          parsing: false,
-          error: t(
-            'uploadCard.error.fileRead',
-            'Unable to read the selected file.'
-          ),
-        })
-      }
-      reader.onload = () => {
-        if (fileReadIdRef.current !== readId) return
-        activeReaderRef.current = null
-        const text = typeof reader.result === 'string' ? reader.result : ''
-        setReadProgress(null)
-        setSource({ kind: 'file', name: file.name, size: file.size, text })
-      }
-      reader.readAsText(file)
+      )
     },
     [committing, t]
   )
