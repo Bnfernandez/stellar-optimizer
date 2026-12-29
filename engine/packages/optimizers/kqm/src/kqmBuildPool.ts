@@ -4,6 +4,7 @@ import {
   deviceMemoryGb,
   errorFrom,
   steadyWorker,
+  WORKER_AGAIN_MS,
   workerFailure,
 } from '@genshin-optimizer/common/util'
 import { TeamOptCancelled } from '@genshin-optimizer/engine/optimizers/team'
@@ -537,6 +538,9 @@ function startBuilders(target: number) {
 function buildersBroke(event?: ErrorEvent) {
   if (failed) return
   failed = true
+  // (its file did not come, as with a connection that was lost: later work asks for it again)
+  if (event && !event.message)
+    setTimeout(() => (failed = false), WORKER_AGAIN_MS)
   console.warn(
     'KQM builds without its workers:',
     errorFrom(workerFailure(event, 'A builder could not start'))

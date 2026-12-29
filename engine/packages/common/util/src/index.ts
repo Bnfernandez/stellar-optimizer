@@ -53,7 +53,11 @@ export { getRandomElementFromArray, getRandomIntInclusive } from './lib/random'
 export type { FilterConfigs, SortConfigs } from './lib/sortFilters'
 export { filterFunction, sortFunction } from './lib/sortFilters'
 export type { SteadyWorker } from './lib/steadyWorker'
-export { steadyWorker, WORKER_START_MS } from './lib/steadyWorker'
+export {
+  steadyWorker,
+  WORKER_AGAIN_MS,
+  WORKER_START_MS,
+} from './lib/steadyWorker'
 export { levenshteinDistance, strPadLeft } from './lib/string'
 export {
   DAY_MS,

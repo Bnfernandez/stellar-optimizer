@@ -110,6 +110,80 @@ describe('the threads a rotation search plays with', () => {
     expect(alive()).toHaveLength(0)
     await vi.waitFor(() => expect(ended).toEqual([0, 0, 0]))
   })
+
+  describe('when their file does not load', () => {
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+    /** The connection is lost for so long: every worker there is fails, as those made meanwhile */
+    const lose = async (ms: number) => {
+      for (let at = 0; at < ms; at += 100) {
+        for (const worker of alive())
+          worker.onerror?.({ message: '', preventDefault: () => undefined })
+        await vi.advanceTimersByTimeAsync(100)
+      }
+    }
+
+    it('plays here soon, and with them again once it loads', async () => {
+      const ended = play(3)
+      await lose(6000)
+      // (each asked for three times: no replacements)
+      expect(HeldWorker.made).toHaveLength(9)
+      expect(ended).toEqual([0, 0, 0])
+      expect(pool.threads()).toBe(1)
+
+      await lose(20_000)
+      expect(alive().length).toBeLessThanOrEqual(1)
+      await vi.advanceTimersByTimeAsync(10_000)
+      const [first, ...others] = alive()
+      expect(others).toHaveLength(0)
+      expect(first.plays).toHaveLength(1)
+      first.end()
+      expect(pool.threads()).toBe(3)
+      const later = play(3)
+      expect(busy()).toHaveLength(3)
+      for (const worker of busy()) worker.end()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(later).toEqual([1, 2, 3])
+    })
+
+    it('has them all again when only some did not', async () => {
+      const ended = play(6)
+      const [first, second, third] = alive()
+      first.end()
+      second.end()
+      third.onerror?.({ message: '', preventDefault: () => undefined })
+      for (const wait of [1000, 4000]) {
+        await vi.advanceTimersByTimeAsync(wait)
+        alive()
+          .at(-1)
+          ?.onerror?.({ message: '', preventDefault: () => undefined })
+      }
+      expect(alive()).toEqual([first, second])
+      expect(pool.threads()).toBe(2)
+      await vi.advanceTimersByTimeAsync(5000)
+      alive()[2].end()
+      expect(pool.threads()).toBe(3)
+      while (busy().length) for (const worker of busy()) worker.end()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ended.sort()).toEqual([1, 2, 3, 4, 5, 6])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(alive()).toHaveLength(3)
+    })
+
+    it('asks no more once the search is over, and says once that they never came', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      play(3)
+      await lose(6000)
+      expect(warn).not.toHaveBeenCalled()
+      pool.release()
+      expect(warn).toHaveBeenCalledTimes(1)
+      const made = HeldWorker.made.length
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(HeldWorker.made).toHaveLength(made)
+      expect(alive()).toHaveLength(0)
+      warn.mockRestore()
+    })
+  })
 })
 
 it.each([
