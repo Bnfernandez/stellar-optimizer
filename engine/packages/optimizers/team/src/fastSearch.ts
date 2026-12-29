@@ -40,7 +40,7 @@ const DRAFT: Reach = {
 /** About 3 times that: found the best build of every search measured */
 const CAREFUL: Reach = {
   planMargin: 0.05,
-  plans: 60,
+  plans: 240,
   builds: 50_000,
   steps: 2_000_000,
 }

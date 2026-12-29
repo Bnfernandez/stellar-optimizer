@@ -1,4 +1,7 @@
-import { allArtifactSlotKeys } from '@genshin-optimizer/gi/consts'
+import {
+  allArtifactSetKeys,
+  allArtifactSlotKeys,
+} from '@genshin-optimizer/gi/consts'
 import type { ICachedArtifact } from '@genshin-optimizer/gi/db'
 import * as solver from '@genshin-optimizer/gi/solver'
 import { constant, prod, sum, threshold } from '@genshin-optimizer/gi/wr'
@@ -13,6 +16,7 @@ import type { Art } from './searchProblems'
 import {
   atk,
   bestOf,
+  bestOfEach,
   countOf,
   damage,
   energy,
@@ -462,6 +466,39 @@ describe('fast search', () => {
         possible += best.length
       }
       expect(possible).toBeGreaterThan(30)
+    })
+
+    it('finds the three best pairs of hundreds that are much alike', async () => {
+      const many = allArtifactSetKeys.slice(0, 24)
+      const pairIn = (arts: Worn) =>
+        many
+          .filter((set) => arts.filter((a) => a.setKey === set).length === 2)
+          .join()
+      for (let seed = 51; seed <= 55; seed++) {
+        // (one piece of each set per slot, but no flower: every build is two pairs)
+        const arts = inventory(seed, many.length, {
+          setAt: (i) => many[i],
+          alike: 0.3,
+        }).filter(({ slotKey }) => slotKey !== 'flower')
+        const problem = {
+          ...problemOf(arts, [{ value: energy, min: 1.65 }]),
+          rules: rulesOfPieces((build) => pairIn(build).includes(',')),
+        }
+        const best = bestOfEach(problem, pairIn)
+        expect(best.length).toBeGreaterThan(150)
+        const found = await fastSearch(problem, undefined, true, 3)
+        expect(
+          found!.others.map(({ arts, value }) => ({
+            choice: pairIn(arts),
+            value,
+          }))
+        ).toEqual(
+          best.slice(0, 3).map(({ choice, value }) => ({
+            choice,
+            value: expect.closeTo(value, 6),
+          }))
+        )
+      }
     })
 
     it('finds as many where no piece changes the damage', async () => {

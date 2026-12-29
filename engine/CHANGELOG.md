@@ -3,6 +3,7 @@
 Newest first. One line per change: `- <local time with offset> · <commit> · <scope>: <summary>`.
 See AGENTS.md for the rules.
 
+- 2026-12-29 12:02 +05:30 · pending · optimizers/team: a careful fast search looks at up to 240 set plans (it was 60): of the hundreds of pairs of sets a large inventory has, one of a member's three best could be left out. fastSearch.test.ts
 - 2026-12-29 11:19 +05:30 · cb889ff7 · optimizers/team: a ranked team is gone over again from the builds it wears (`SearchedBuilds.around`): the slope of the team’s damage at a build bounds all others with its set bonuses, so one that is the best already is seen to be in about 1 ms, where each was searched from nothing; the team’s formulas are compiled once for all of them (searchFormulas.ts). searchFormulas.test.ts, fastSearch.test.ts
 - 2026-12-29 11:17 +05:30 · 9cd3b6b1 · optimizers/team: the fast search tries the builds within 0.2% of their bound (it was 0.3%, and 0.5% for a careful one), and looks at given sets (`SearchProblem.sets`) as one set plan. fastSearch.test.ts
 - 2026-12-29 10:00 +05:30 · f3f61a32 · optimizers/team: a search asks set rules by the sets’ numbers (`SetRules`, `setRuleOf`), without a list of pieces for each build
